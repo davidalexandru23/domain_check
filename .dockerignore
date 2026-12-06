@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-server
+coverage
+.vite
+.git
+.env
+.env.*
+.DS_Store
+sync-github.sh

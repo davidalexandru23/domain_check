@@ -165,6 +165,46 @@ const extractTrackingIds = (html: string): string[] => {
   return unique(ids).slice(0, 10);
 };
 
+const extractThirdPartyServices = (html: string): NonNullable<HttpProfile["thirdPartyServices"]> => {
+  const payments: string[] = [];
+  const crmChat: string[] = [];
+  const analytics: string[] = [];
+
+  // Payments (RO + Global)
+  if (/netopia|mobilpay/i.test(html)) payments.push("Netopia / mobilPay");
+  if (/js\.stripe\.com|stripe\.com\/v3/i.test(html)) payments.push("Stripe");
+  if (/payu\.ro|payu\.com/i.test(html)) payments.push("PayU");
+  if (/euplatesc\.ro/i.test(html)) payments.push("EuPlătesc");
+  if (/paypal\.com\/sdk|paypalobjects/i.test(html)) payments.push("PayPal");
+  if (/klarna/i.test(html)) payments.push("Klarna");
+  if (/librapay/i.test(html)) payments.push("LibraPay");
+
+  // CRM / Chat / Marketing
+  if (/client\.crisp\.chat/i.test(html)) crmChat.push("Crisp Chat");
+  if (/embed\.tawk\.to/i.test(html)) crmChat.push("Tawk.to");
+  if (/widget\.intercom\.io/i.test(html)) crmChat.push("Intercom");
+  if (/static\.zdassets\.com|zendesk/i.test(html)) crmChat.push("Zendesk");
+  if (/js\.hs-scripts\.com|hubspot/i.test(html)) crmChat.push("HubSpot");
+  if (/cdn\.livechatinc\.com/i.test(html)) crmChat.push("LiveChat");
+  if (/chimpstatic\.com|mailchimp/i.test(html)) crmChat.push("Mailchimp");
+  if (/static\.klaviyo\.com/i.test(html)) crmChat.push("Klaviyo");
+  if (/widget\.trustpilot\.com/i.test(html)) crmChat.push("Trustpilot");
+
+  // Analytics & Pixels
+  if (/googletagmanager\.com\/gtm\.js/i.test(html)) analytics.push("Google Tag Manager");
+  if (/googletagmanager\.com\/gtag\/js|google-analytics\.com/i.test(html)) analytics.push("Google Analytics");
+  if (/connect\.facebook\.net.*fbevents\.js|fbq\(/i.test(html)) analytics.push("Meta Pixel");
+  if (/analytics\.tiktok\.com/i.test(html)) analytics.push("TikTok Pixel");
+  if (/static\.hotjar\.com/i.test(html)) analytics.push("Hotjar");
+  if (/clarity\.ms\/tag/i.test(html)) analytics.push("Microsoft Clarity");
+
+  return {
+    payments: unique(payments),
+    crmChat: unique(crmChat),
+    analytics: unique(analytics)
+  };
+};
+
 const extractAssetCdns = (html: string): string[] => {
   const cdns: string[] = [];
   if (/amazonaws\.com\/|s3[.-][a-z0-9-]+\.amazonaws\.com/i.test(html)) cdns.push("AWS S3");
@@ -265,7 +305,8 @@ const fetchSingleScheme = async (host: string, scheme: "https" | "http", options
       hostingHints: detectHostingHints(headers),
       entityHints: extractEntityHints(html),
       trackingIds: extractTrackingIds(html),
-      assetCdns: extractAssetCdns(html)
+      assetCdns: extractAssetCdns(html),
+      thirdPartyServices: extractThirdPartyServices(html)
     };
 
     if (options.dirbust) {

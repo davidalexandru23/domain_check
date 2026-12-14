@@ -17,10 +17,16 @@ import {
   AlertCircle,
   Layers,
   ChevronDown,
-  ChevronRight
+  ChevronRight,
+  Copy,
+  Check,
+  Trash2
 } from "lucide-react";
 import type { ActiveOptions, ScanJob, ScanMode, ScanResult } from "../shared/types";
 import { Documentation } from "./Documentation";
+import { EntityGraph } from "./components/EntityGraph";
+import { EmailOsintCard, IpThreatIntelCard, WebOsintCard } from "./components/OsintCards";
+import { CrossScanBanner, ReportActionsBar } from "./components/ScanInsights";
 import "./styles.css";
 
 const api = {
@@ -119,6 +125,15 @@ const dbStorage = {
       const request = tx.objectStore("scans").get(id);
       request.onsuccess = () => resolve(request.result);
       request.onerror = reject;
+    });
+  },
+  async deleteScan(id: string): Promise<void> {
+    const db = await this.getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("scans", "readwrite");
+      tx.objectStore("scans").delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = reject;
     });
   }
 };
@@ -323,24 +338,31 @@ function EvidenceList({
 
 function TargetContextBanner({ result }: { result: ScanResult }) {
   if (result.targetType === "domain" || !result.targetType) return null;
+  const title =
+    result.targetType === "ip"
+      ? "Analiză directă de adresă IP"
+      : result.targetType === "handle"
+        ? "Analiză OSINT pe Handle / Username"
+        : "Analiză adresă de email";
+  const desc =
+    result.targetType === "ip"
+      ? `Analiză focalizată pe adresa IP ${result.originalTarget} (ASN, RIPEstat, Shodan InternetDB, DNSBL, RPKI, Reverse IP și porturi deschise).`
+      : result.targetType === "handle"
+        ? `Căutare paralelă pe platforme publice pentru handle-ul ${result.originalTarget}.`
+        : `Analiză completă pe adresa ${result.originalTarget} (Gravatar, PGP, breșe publice, handle OSINT, servere MX, SPF/DMARC/DKIM/BIMI/MTA-STS și istoric MX).`;
+
   return (
     <div className="rounded border border-cyanx/40 bg-cyanx/5 px-4 py-3 flex items-start gap-3">
       <AlertCircle size={20} className="text-cyanx shrink-0 mt-0.5" />
       <div>
-        <h3 className="font-semibold text-cyanx">
-          {result.targetType === "ip" ? "Analiză directă de adresă IP" : "Analiză adresă de email"}
-        </h3>
-        <p className="text-sm text-ink/80 mt-1">
-          {result.targetType === "ip"
-            ? `Analiză focalizată pe adresa IP ${result.originalTarget} (ASN, RIPEstat, Reverse IP, locație fizică și porturi deschise). Fazele de DNS și subdomenii au fost omise.`
-            : `Analiză focalizată pe infrastructura de email a domeniului ${result.domain.domain} (servere MX, politici SPF/DMARC/DKIM și istoric MX).`}
-        </p>
+        <h3 className="font-semibold text-cyanx">{title}</h3>
+        <p className="text-sm text-ink/80 mt-1">{desc}</p>
       </div>
     </div>
   );
 }
 
-function IdentityProfileCard({ result }: { result: ScanResult }) {
+function IdentityProfileCard({ result, onPivot }: { result: ScanResult; onPivot: (t: string) => void }) {
   const id = result.identityProfile;
   if (!id) return null;
 
@@ -367,7 +389,15 @@ function IdentityProfileCard({ result }: { result: ScanResult }) {
           )}
           {id.probableEntity.contactEmail && (
             <div className="text-xs text-muted break-all">
-              Contact: <span className="text-ink">{id.probableEntity.contactEmail}</span>
+              Contact:{" "}
+              <button
+                type="button"
+                onClick={() => onPivot(id.probableEntity.contactEmail!)}
+                className="text-cyanx hover:underline font-mono"
+                title="Click pentru pivotare pe acest email"
+              >
+                {id.probableEntity.contactEmail}
+              </button>
             </div>
           )}
           {id.probableEntity.agency && (
@@ -400,7 +430,15 @@ function IdentityProfileCard({ result }: { result: ScanResult }) {
           </div>
           {id.hosting.originIp && (
             <div className="text-xs text-muted">
-              IP non-CDN: <span className="font-mono text-ink">{id.hosting.originIp}</span>
+              IP non-CDN:{" "}
+              <button
+                type="button"
+                onClick={() => onPivot(id.hosting.originIp!)}
+                className="font-mono text-cyanx hover:underline"
+                title="Click pentru analiză directă pe acest IP"
+              >
+                {id.hosting.originIp}
+              </button>
             </div>
           )}
           {id.hosting.serverHostname && (
@@ -597,14 +635,15 @@ function ScanSummary({ result }: { result: ScanResult }) {
 }
 
 function EmailPoliciesCard({ result }: { result: ScanResult }) {
-  if (result.targetType === "ip") return null;
+  if (result.targetType === "ip" || result.targetType === "handle") return null;
 
   const hasSpf = result.dns.txt.some((t) => t.toLowerCase().includes("v=spf1"));
   const hasDmarc = result.dns.txt.some((t) => t.toLowerCase().includes("v=dmarc1"));
   const dkimCount = result.dns.dkimSelectors?.length ?? 0;
+  const emailSec = result.dns.emailSecurity;
 
   return (
-    <Section title="Politici de Securitate Email (SPF / DMARC / DKIM)" icon={<Mail size={18} />}>
+    <Section title="Politici de Securitate Email (SPF / DMARC / DKIM / BIMI / MTA-STS)" icon={<Mail size={18} />}>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className={`p-4 rounded border ${hasSpf ? "bg-green-900/20 border-green-500/30" : "bg-red-900/20 border-red-500/30"}`}>
           <h3 className="font-semibold text-base mb-1.5">SPF (Sender Policy Framework)</h3>
@@ -643,11 +682,44 @@ function EmailPoliciesCard({ result }: { result: ScanResult }) {
           </p>
         </div>
       </div>
+
+      {/* BIMI / MTA-STS / TLS-RPT row */}
+      <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div className="rounded border border-line bg-panel2 p-3 flex items-center justify-between gap-2">
+          <div>
+            <div className="font-semibold text-muted uppercase">BIMI (Logo oficial)</div>
+            <div className="mt-0.5 text-ink">
+              {emailSec?.bimi ? "Configurat" : <span className="text-muted">Neconfigurat</span>}
+            </div>
+          </div>
+          {emailSec?.bimi?.logoUrl && (
+            <img src={emailSec.bimi.logoUrl} alt="BIMI" className="h-8 w-8 rounded bg-white p-0.5 object-contain" />
+          )}
+        </div>
+        <div className="rounded border border-line bg-panel2 p-3">
+          <div className="font-semibold text-muted uppercase">MTA-STS (Criptare TLS)</div>
+          <div className="mt-0.5 text-ink">
+            {emailSec?.mtaSts ? (
+              <span>
+                Activ{emailSec.mtaSts.mode ? ` — mod: ${emailSec.mtaSts.mode}` : ""}
+              </span>
+            ) : (
+              <span className="text-muted">Neconfigurat</span>
+            )}
+          </div>
+        </div>
+        <div className="rounded border border-line bg-panel2 p-3">
+          <div className="font-semibold text-muted uppercase">TLS-RPT (Raportare TLS)</div>
+          <div className="mt-0.5 text-ink truncate">
+            {emailSec?.tlsRpt ? emailSec.tlsRpt.rua || "Configurat" : <span className="text-muted">Neconfigurat</span>}
+          </div>
+        </div>
+      </div>
     </Section>
   );
 }
 
-function ReverseIpCard({ result }: { result: ScanResult }) {
+function ReverseIpCard({ result, onPivot }: { result: ScanResult; onPivot: (t: string) => void }) {
   const ipWithDomains = result.ips.find((ip) => ip.hostedDomains && ip.hostedDomains.length > 0);
   if (!ipWithDomains || !ipWithDomains.hostedDomains?.length) return null;
 
@@ -658,9 +730,15 @@ function ReverseIpCard({ result }: { result: ScanResult }) {
     >
       <div className="bg-panel2 p-4 rounded border border-line flex flex-wrap gap-2 max-h-56 overflow-y-auto">
         {ipWithDomains.hostedDomains.map((d: string, i: number) => (
-          <span key={i} className="px-2 py-1 bg-panel rounded text-xs font-mono text-cyanx border border-cyanx/20">
+          <button
+            key={i}
+            type="button"
+            onClick={() => onPivot(d)}
+            className="px-2 py-1 bg-panel hover:bg-cyanx/10 hover:border-cyanx/50 rounded text-xs font-mono text-cyanx border border-cyanx/20 transition-colors"
+            title="Click pentru a scana acest domeniu"
+          >
             {d}
-          </span>
+          </button>
         ))}
       </div>
     </Section>
@@ -1189,7 +1267,7 @@ function DnsHistory({ result }: { result: ScanResult }) {
   );
 }
 
-function RawEvidence({ result }: { result: ScanResult }) {
+function RawEvidence({ result, onPivot }: { result: ScanResult; onPivot: (t: string) => void }) {
   const isIp = result.targetType === "ip";
   return (
     <Section title="7. Date Brute Colectate" icon={<TerminalSquare size={18} />}>
@@ -1198,7 +1276,16 @@ function RawEvidence({ result }: { result: ScanResult }) {
           <h4 className="text-xs font-semibold mb-2 text-muted uppercase">Informații IP & Rețea</h4>
           <DataTable
             rows={result.ips.map((ip) => ({
-              IP: ip.ip,
+              IP: (
+                <button
+                  type="button"
+                  onClick={() => onPivot(ip.ip)}
+                  className="text-cyanx hover:underline font-mono"
+                  title="Click pentru analiză directă pe acest IP"
+                >
+                  {ip.ip}
+                </button>
+              ),
               ASN: ip.asn?.asn ? `AS${ip.asn.asn}` : "Nedeterminat",
               Operator: ip.asn?.org ?? "Nedeterminat",
               "Alocare / RIPE": ip.ripeDescr ?? ip.rirAllocationOwner ?? ip.networkName ?? "Nedeterminat",
@@ -1302,25 +1389,42 @@ function RawJsonOutput({ result }: { result: ScanResult }) {
   );
 }
 
-function Results({ job }: { job: ScanJob }) {
+function Results({
+  job,
+  history,
+  onPivot,
+  onSelectJob
+}: {
+  job: ScanJob;
+  history: ScanJob[];
+  onPivot: (target: string) => void;
+  onSelectJob: (id: string) => void;
+}) {
   if (!job.result) return null;
   const result = job.result;
   const isIp = result.targetType === "ip";
+  const isHandle = result.targetType === "handle";
 
   return (
     <div className="mt-6 space-y-6">
+      <ReportActionsBar currentJob={job} history={history} />
       <TargetContextBanner result={result} />
-      <IdentityProfileCard result={result} />
-      <ScanSummary result={result} />
+      <CrossScanBanner currentJob={job} history={history} onSelectJob={onSelectJob} />
+      {!isHandle && <IdentityProfileCard result={result} onPivot={onPivot} />}
+      <EmailOsintCard result={result} onPivot={onPivot} />
+      <EntityGraph result={result} onPivot={onPivot} />
+      {!isHandle && <ScanSummary result={result} />}
       <EmailPoliciesCard result={result} />
-      <ReverseIpCard result={result} />
-      {!isIp && <AttributionSummary result={result} />}
-      <InfrastructureChain result={result} />
-      {!isIp && <OriginCandidates result={result} />}
-      {!isIp && <ConclusionDetails result={result} />}
-      <EvidenceMatrix result={result} />
-      {!isIp && <DnsHistory result={result} />}
-      <RawEvidence result={result} />
+      <IpThreatIntelCard result={result} onPivot={onPivot} />
+      <WebOsintCard result={result} />
+      <ReverseIpCard result={result} onPivot={onPivot} />
+      {!isIp && !isHandle && <AttributionSummary result={result} />}
+      {!isHandle && <InfrastructureChain result={result} />}
+      {!isIp && !isHandle && <OriginCandidates result={result} />}
+      {!isIp && !isHandle && <ConclusionDetails result={result} />}
+      {!isHandle && <EvidenceMatrix result={result} />}
+      {!isIp && !isHandle && <DnsHistory result={result} />}
+      {!isHandle && <RawEvidence result={result} onPivot={onPivot} />}
       <RawJsonOutput result={result} />
     </div>
   );
@@ -1389,6 +1493,7 @@ function App() {
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [history, setHistory] = React.useState<ScanJob[]>([]);
+  const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [page, setPage] = React.useState<"dashboard" | "docs">("dashboard");
 
   const [isAuthenticated, setIsAuthenticated] = React.useState(false);
@@ -1439,13 +1544,14 @@ function App() {
     return () => window.clearInterval(timer);
   }, [job]);
 
-  const start = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!target.trim() || loading) return;
+  const start = async (overrideTarget?: string) => {
+    const query = (overrideTarget ?? target).trim();
+    if (!query || loading) return;
+    if (overrideTarget) setTarget(overrideTarget);
     setLoading(true);
     setError(null);
     try {
-      const newJob = await api.startScan({ target: target.trim(), mode: "active-discovery", options });
+      const newJob = await api.startScan({ target: query, mode: "active-discovery", options });
       setJob(newJob);
       await dbStorage.saveScan(newJob);
       setHistory((prev) => [newJob, ...prev]);
@@ -1454,6 +1560,29 @@ function App() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handlePivot = (newTarget: string) => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    start(newTarget);
+  };
+
+  const handleCopyHistory = async (e: React.MouseEvent, id: string, text: string) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
+    } catch {
+      // fallback
+    }
+  };
+
+  const handleDeleteHistory = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    await dbStorage.deleteScan(id);
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+    if (job?.id === id) setJob(null);
   };
 
   const loadFromHistory = async (id: string) => {
@@ -1500,14 +1629,10 @@ function App() {
               <p className="text-xs text-muted">Analiză infrastructură, hosting, atribuire și istoric DNS / MX</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 print:hidden">
             <button className="btn-ghost flex items-center gap-2 text-muted hover:text-ink" onClick={() => setPage("docs")}>
               <BookOpen size={16} />
               Documentație
-            </button>
-            <button className="btn" onClick={() => start()} disabled={loading || !target.trim()}>
-              <Play size={16} />
-              {loading ? "Se inițializează..." : "Pornește scanarea"}
             </button>
           </div>
         </header>
@@ -1515,24 +1640,40 @@ function App() {
         <div className="mt-6 flex flex-col gap-6 lg:flex-row">
           {/* Main Config & View Area */}
           <div className="flex-1 space-y-6 min-w-0">
-            <form onSubmit={start} className="card">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                start();
+              }}
+              className="card print:hidden"
+            >
               <label className="text-xs uppercase tracking-wide text-muted font-semibold">
-                Țintă analiză (domeniu, IP sau email)
+                Țintă analiză (domeniu, IP, email sau @handle)
               </label>
-              <div className="mt-2 flex gap-3">
+              <div className="mt-2 flex flex-col sm:flex-row gap-3">
                 <input
                   className="input font-medium flex-1"
                   value={target}
                   onChange={(event) => setTarget(event.target.value)}
-                  placeholder="ex: interportgaz.ro, 1.1.1.1 sau contact@domeniu.ro"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      start();
+                    }
+                  }}
+                  placeholder="ex: interportgaz.ro, 1.1.1.1, contact@domeniu.ro sau @username"
                 />
+                <button type="submit" className="btn shrink-0" disabled={loading || !target.trim()}>
+                  <Play size={16} />
+                  {loading ? "Se inițializează..." : "Pornește scanarea"}
+                </button>
               </div>
             </form>
 
             {error && <div className="mt-4 rounded border border-redx/40 bg-redx/10 px-4 py-3 text-sm text-redx">{error}</div>}
 
             {job && (
-              <section className="card">
+              <section className="card print:hidden">
                 <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                   <div>
                     <div className="text-xs font-mono text-muted">ID scanare: {job.id}</div>
@@ -1550,11 +1691,11 @@ function App() {
               </section>
             )}
 
-            {job && <Results job={job} />}
+            {job && <Results job={job} history={history} onPivot={handlePivot} onSelectJob={loadFromHistory} />}
           </div>
 
           {/* Sidebar: History */}
-          <div className="w-full lg:w-72 flex-shrink-0">
+          <div className="w-full lg:w-72 flex-shrink-0 print:hidden">
             <div className="card h-full flex flex-col">
               <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-wide text-muted border-b border-line pb-2 font-semibold">
                 <Clock size={14} /> Istoric scanări
@@ -1564,15 +1705,40 @@ function App() {
                   <div className="text-sm text-muted p-4 text-center">Nu există scanări salvate local.</div>
                 )}
                 {history.map((item) => (
-                  <button
+                  <div
                     key={item.id}
                     onClick={() => loadFromHistory(item.id)}
-                    className={`w-full text-left p-3 rounded border transition-colors ${
+                    className={`w-full text-left p-3 rounded border transition-colors cursor-pointer ${
                       job?.id === item.id ? "border-cyanx bg-cyanx/10" : "border-line bg-panel2 hover:bg-panel3"
                     }`}
                   >
-                    <div className="font-semibold text-ink truncate text-sm">{item.request.target}</div>
-                    <div className="text-xs text-muted flex justify-between mt-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div
+                        className="font-semibold text-ink break-all text-sm select-text cursor-text"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {item.request.target}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => handleCopyHistory(e, item.id, item.request.target)}
+                          className="p-1 rounded text-muted hover:text-cyanx hover:bg-panel transition-colors"
+                          title="Copiază criteriul"
+                        >
+                          {copiedId === item.id ? <Check size={13} className="text-green-400" /> : <Copy size={13} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteHistory(e, item.id)}
+                          className="p-1 rounded text-muted hover:text-redx hover:bg-panel transition-colors"
+                          title="Șterge din istoric"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="text-xs text-muted flex justify-between mt-1.5">
                       <span>{new Date(item.createdAt).toLocaleDateString("ro-RO")}</span>
                       <span
                         className={
@@ -1586,7 +1752,7 @@ function App() {
                         {formatJobStatus(item.status)}
                       </span>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             </div>

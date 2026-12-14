@@ -26,6 +26,9 @@ import { collectAllEvidence, collectMxEvidence } from "./modules/evidenceEngine.
 import { grabBanners, runDiscreteNmap, runTraceroute } from "./modules/active.js";
 import { buildInfrastructureSupplyChain } from "./modules/infrastructure.js";
 import { buildSiteIdentityProfile, isAnycastCdnIp } from "./modules/providers.js";
+import { collectEmailOsint } from "./modules/emailOsint.js";
+import { collectIpThreatIntel } from "./modules/ipIntel.js";
+import { collectWebOsint } from "./modules/webOsint.js";
 import { limitList, unique, parseTargetContext, processInChunks } from "./utils.js";
 
 export type ProgressSink = (progress: Omit<ScanProgress, "scanId" | "at">) => void;
@@ -60,7 +63,7 @@ const activeAllowed = (mode: ScanRequest["mode"]) => ["controlled-active", "acti
 const ipListFromDns = (dnsResult: ScanResult["dns"]) => unique([...dnsResult.a, ...dnsResult.aaaa]);
 
 export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise<ScanResult> => {
-  const { type: targetType, normalized: domain, original } = parseTargetContext(request.target);
+  const { type: targetType, normalized: domain, original, handle } = parseTargetContext(request.target);
   const options = mergeOptions(request.options);
 
   if (request.mode === "active-discovery") {
@@ -113,10 +116,55 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
   };
 
   // =========================================================================
+  // PATH 0: DIRECT HANDLE OSINT (Fast ~1-3s)
+  // =========================================================================
+  if (targetType === "handle") {
+    emit({ status: "running", stage: "asm", message: `Căutare profiluri publice pentru @${domain} în paralel...`, percent: 30 });
+    const emailOsint = await collectEmailOsint({ handle: handle ?? domain, timeoutMs: options.timeoutMs });
+
+    const narrativeVerdict: NarrativeVerdict = {
+      summary: emailOsint.handleProfiles.length
+        ? `Au fost găsite ${emailOsint.handleProfiles.length} profiluri publice pentru @${domain}`
+        : `Nu au fost găsite profiluri publice pentru @${domain}`,
+      classification: "handle-osint",
+      confidenceScore: emailOsint.handleProfiles.length ? 85 : 30,
+      explanation: emailOsint.handleProfiles.length
+        ? `Handle-ul @${domain} a fost identificat pe: ${emailOsint.handleProfiles.map((p) => p.platform).join(", ")}.`
+        : `Nicio platformă publică verificată nu a returnat un cont activ pentru @${domain}.`,
+      keyEvidence: emailOsint.handleProfiles.map((p) => `${p.platform}: ${p.url}`)
+    };
+
+    emit({ status: "done", stage: "done", message: "Scanare finalizată", percent: 100 });
+    return {
+      domain: profile,
+      ownership: [],
+      dns: dnsResult,
+      ips: [],
+      network: [],
+      ports: [],
+      banners: [],
+      tls: [],
+      http: [],
+      subdomains: [],
+      infrastructure: { roleProviders: [], ipChains: [], verdict: "Unknown, insufficient public evidence", confidence: "low", evidence: [], warnings: [] },
+      origins: [],
+      candidates: [],
+      mxInfrastructure: { domain, mxRecords: [], ips: [], providers: [], isolatedFromWebOrigin: true, candidates: [] },
+      narrativeVerdict,
+      emailOsint,
+      warnings: [],
+      risks: [],
+      targetType,
+      originalTarget: original,
+      dnsHistory: []
+    } as unknown as ScanResult;
+  }
+
+  // =========================================================================
   // PATH A: DIRECT IP SCAN (Fast ~2-4s)
   // =========================================================================
   if (targetType === "ip") {
-    emit({ status: "running", stage: "ip", message: "Profilare IP, RIPEstat, Reverse IP și ASN...", percent: 20 });
+    emit({ status: "running", stage: "ip", message: "Profilare IP, RIPEstat, Shodan InternetDB, DNSBL și Reverse IP...", percent: 20 });
     dnsResult.a = [domain];
 
     const [ipProf, httpRes, tlsRes] = await Promise.all([
@@ -129,13 +177,15 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
     http.push(...httpRes);
     if (tlsRes) tls.push(tlsRes);
 
-    emit({ status: "running", stage: "infrastructure", message: "Analiză lanț de infrastructură și porturi...", percent: 60 });
-    const [supplyChain, nmapPorts] = await Promise.all([
+    emit({ status: "running", stage: "infrastructure", message: "Analiză infrastructură, Threat Intel (InternetDB / DNSBL / RPKI) și porturi...", percent: 60 });
+    const [supplyChain, nmapPorts, threatIntel] = await Promise.all([
       buildInfrastructureSupplyChain(undefined, dnsResult, ips, http, options.infrastructureTrace, options.timeoutMs),
-      activeAllowed(request.mode) ? runDiscreteNmap(domain, options) : Promise.resolve([])
+      activeAllowed(request.mode) ? runDiscreteNmap(domain, options) : Promise.resolve([]),
+      collectIpThreatIntel(domain, ipProf.asn.asn, ipProf.announcedPrefix ?? ipProf.asn.cidr, options.timeoutMs)
     ]);
 
     ips = supplyChain.ips;
+    if (ips[0]) ips[0].ipIntel = threatIntel;
     ports.push(...nmapPorts);
 
     const identityProfile = buildSiteIdentityProfile({
@@ -202,7 +252,7 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
 
   const emailCnameLabels = ["mail", "webmail", "autodiscover", "autoconfig", "smtp", "imap"];
 
-  const [domainRes, dnsRes, dkimRes, ctRes, bruteRes, historyRes] = await Promise.all([
+  const [domainRes, dnsRes, dkimRes, ctRes, bruteRes, historyRes, emailOsintRes] = await Promise.all([
     getDomainProfile(domain, options.timeoutMs),
     getDnsDeepScan(domain, isEmail ? emailCnameLabels : undefined),
     probeDkimSelectors(domain),
@@ -212,7 +262,8 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
     !isEmail && activeAllowed(request.mode)
       ? discoverSubdomains(domain, options.dnsBruteforce, options.maxHosts)
       : Promise.resolve([]),
-    fetchDnsHistory(domain, options.timeoutMs)
+    fetchDnsHistory(domain, options.timeoutMs),
+    isEmail ? collectEmailOsint({ email: original, handle, timeoutMs: options.timeoutMs }) : Promise.resolve(undefined)
   ]);
 
   profile = domainRes.profile;
@@ -337,12 +388,30 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
     });
   }
 
-  emit({ status: "running", stage: "infrastructure", message: "Analiză lanț de infrastructură, BGP și PeeringDB...", percent: 66 });
-  const [supplyChain] = await Promise.all([
+  emit({ status: "running", stage: "infrastructure", message: "Analiză infrastructură, Threat Intel, Wayback și fișiere standard...", percent: 66 });
+
+  // Pick up to 3 key IPs for passive Threat Intel (Shodan InternetDB, DNSBL, RPKI)
+  const keyIpsForIntel = unique([
+    ...(primaryNonCdnIp ? [primaryNonCdnIp.ip] : []),
+    ...ips.slice(0, 2).map((i) => i.ip)
+  ]).slice(0, 3);
+
+  const [supplyChain, webOsintRes, intelResults] = await Promise.all([
     buildInfrastructureSupplyChain(profile.registrantOrg, dnsResult, ips, http, options.infrastructureTrace, options.timeoutMs),
+    !isEmail ? collectWebOsint(domain, http, options.timeoutMs) : Promise.resolve(undefined),
+    Promise.all(
+      keyIpsForIntel.map((targetIp) => {
+        const found = ips.find((i) => i.ip === targetIp);
+        return collectIpThreatIntel(targetIp, found?.asn.asn, found?.announcedPrefix ?? found?.asn.cidr, options.timeoutMs);
+      })
+    ),
     reverseIpPromise
   ]);
   ips = supplyChain.ips;
+  for (const intel of intelResults) {
+    const match = ips.find((i) => i.ip === intel.ip);
+    if (match) match.ipIntel = intel;
+  }
 
   // Controlled port scan ONLY for domain scans, and ONLY on non-CDN / non-Google-MX IPs (parallel!)
   if (!isEmail && activeAllowed(request.mode) && options.nmap) {
@@ -531,6 +600,8 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
     mxInfrastructure,
     narrativeVerdict,
     identityProfile,
+    emailOsint: emailOsintRes,
+    webOsint: webOsintRes,
     warnings: [
       ...supplyChain.infrastructure.warnings,
       ...(ct.source?.note ? [`Avertisment sursă CT: ${ct.source.note}`] : []),

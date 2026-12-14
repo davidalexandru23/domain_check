@@ -178,7 +178,7 @@ export const decodeEdgePop = (headers: Record<string, string>): { provider: stri
 };
 
 export const buildSiteIdentityProfile = (params: {
-  targetType: "domain" | "ip" | "email";
+  targetType: "domain" | "ip" | "email" | "handle";
   domain: DomainProfile;
   dns: DnsRecordSet;
   ips: IpProfile[];

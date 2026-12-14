@@ -31,7 +31,7 @@ export type ActiveOptions = {
 };
 
 export type ScanRequest = {
-  targetType?: "domain" | "ip" | "email";
+  targetType?: "domain" | "ip" | "email" | "handle";
   target: string;
   mode: ScanMode;
   options?: Partial<ActiveOptions>;
@@ -84,6 +84,11 @@ export type DnsRecordSet = {
   };
   saasVerifications?: string[];
   dkimSelectors?: string[];
+  emailSecurity?: {
+    bimi?: { raw: string; logoUrl?: string; authorityUrl?: string };
+    mtaSts?: { id?: string; mode?: string; maxAge?: number; mx?: string[] };
+    tlsRpt?: { raw: string; rua?: string };
+  };
   dnssec: boolean;
   ttl: Record<string, number>;
   wildcard: boolean;
@@ -158,6 +163,7 @@ export type IpProfile = {
   ripeDescr?: string;
   ripeMaintainer?: string;
   hostingHints?: string[];
+  ipIntel?: IpThreatIntel;
   landlord?: string;
   rirAllocationOwner?: string;
   networkName?: string;
@@ -258,6 +264,11 @@ export type HttpProfile = {
   };
   trackingIds?: string[];
   assetCdns?: string[];
+  thirdPartyServices?: {
+    payments: string[];
+    crmChat: string[];
+    analytics: string[];
+  };
   sensitiveFiles?: string[];
   vhostResponses?: Record<string, number>;
   quicSupported?: boolean;
@@ -474,11 +485,106 @@ export type SiteIdentityProfile = {
   };
 };
 
+export type HandlePlatformMatch = {
+  platform: string;
+  url: string;
+  username: string;
+  displayName?: string;
+  bio?: string;
+  avatarUrl?: string;
+  extra?: string;
+};
+
+export type EmailOsintProfile = {
+  email?: string;
+  handle?: string;
+  classification?: {
+    isRoleBased: boolean;
+    isFreeWebmail: boolean;
+    isDisposable: boolean;
+    category: "Personală / Corporate" | "Adresă de rol (Role-based)" | "Webmail gratuit" | "Email temporar (Disposable)";
+  };
+  gravatar?: {
+    found: boolean;
+    displayName?: string;
+    avatarUrl?: string;
+    location?: string;
+    about?: string;
+    profileUrl?: string;
+    accounts?: Array<{ name: string; url: string }>;
+  };
+  pgpKeys: Array<{
+    keyId: string;
+    createdAt?: string;
+    uids: string[];
+    relatedEmails: string[];
+  }>;
+  breaches?: {
+    checked: boolean;
+    count: number;
+    names: string[];
+    source: string;
+  };
+  handleProfiles: HandlePlatformMatch[];
+};
+
+export type IpThreatIntel = {
+  ip: string;
+  internetDb?: {
+    ports: number[];
+    hostnames: string[];
+    cpes: string[];
+    tags: string[];
+    vulns: string[];
+  };
+  dnsbl: {
+    listed: boolean;
+    lists: Array<{ list: string; listed: boolean }>;
+  };
+  isTorExit: boolean;
+  rpki?: "valid" | "invalid" | "not-found" | "unknown";
+  bgpHistory?: Array<{ asn: string; firstSeen?: string; lastSeen?: string }>;
+};
+
+export type WebOsintProfile = {
+  wayback?: {
+    firstCapture?: string;
+    lastCapture?: string;
+    archiveUrl?: string;
+    available: boolean;
+  };
+  securityTxt?: {
+    found: boolean;
+    contacts: string[];
+    policy?: string;
+    encryption?: string;
+  };
+  robotsTxt?: {
+    found: boolean;
+    disallowedPaths: string[];
+    sitemaps: string[];
+    cmsHints: string[];
+  };
+  sitemap?: {
+    found: boolean;
+    urlCount: number;
+    lastModified?: string;
+  };
+  thirdParty: {
+    payments: string[];
+    crmChat: string[];
+    analytics: string[];
+    assetCdns: string[];
+  };
+};
+
 export type ScanResult = {
-  targetType?: "domain" | "ip" | "email";
+  targetType?: "domain" | "ip" | "email" | "handle";
   originalTarget?: string;
   dnsHistory?: DnsHistoryEntry[];
   identityProfile?: SiteIdentityProfile;
+  emailOsint?: EmailOsintProfile;
+  webOsint?: WebOsintProfile;
   id?: string;
   targetDomain?: string;
   timestamp?: string;

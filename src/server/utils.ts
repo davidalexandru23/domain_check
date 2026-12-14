@@ -13,21 +13,34 @@ export const normalizeTarget = (target: string) => {
   return withoutScheme.split("/")[0].replace(/:\d+$/, "");
 };
 
-export type TargetContext = { type: "domain" | "ip" | "email"; normalized: string; original: string };
+export type TargetContext = { type: "domain" | "ip" | "email" | "handle"; normalized: string; original: string; handle?: string };
 
 export const parseTargetContext = (target: string): TargetContext => {
   const original = target.trim();
-  let normalized = original.toLowerCase().replace(/^https?:\/\//, "").split("/")[0].replace(/:\d+$/, "");
-  
+  const trimmedLower = original.toLowerCase();
+
+  // Direct handle lookup: @username (without domain)
+  if (trimmedLower.startsWith("@") && !trimmedLower.includes(".")) {
+    const handle = trimmedLower.replace(/^@+/, "").trim();
+    return { type: "handle", normalized: handle, original, handle };
+  }
+
+  const normalized = trimmedLower.replace(/^https?:\/\//, "").split("/")[0].replace(/:\d+$/, "");
+
   if (normalized.includes("@")) {
     const parts = normalized.split("@");
-    return { type: "email", normalized: parts[parts.length - 1], original };
+    return { type: "email", normalized: parts[parts.length - 1], original, handle: parts[0] };
   }
-  
+
   if (net.isIP(normalized) !== 0) {
     return { type: "ip", normalized, original };
   }
-  
+
+  // Plain handle without dots (e.g. "torvalds")
+  if (!normalized.includes(".") && /^[a-z0-9._-]{2,40}$/i.test(normalized)) {
+    return { type: "handle", normalized, original, handle: normalized };
+  }
+
   return { type: "domain", normalized, original };
 };
 

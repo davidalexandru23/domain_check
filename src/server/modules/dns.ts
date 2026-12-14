@@ -136,12 +136,69 @@ export const resolveKeyCnames = async (domain: string, keys?: string[]): Promise
   return cnames;
 };
 
+const fetchEmailSecurityExtensions = async (domain: string): Promise<DnsRecordSet["emailSecurity"]> => {
+  const [bimiRows, mtaStsRows, tlsRptRows] = await Promise.all([
+    dns.resolveTxt(`default._bimi.${domain}`).catch(() => undefined),
+    dns.resolveTxt(`_mta-sts.${domain}`).catch(() => undefined),
+    dns.resolveTxt(`_smtp._tls.${domain}`).catch(() => undefined)
+  ]);
+
+  const emailSecurity: NonNullable<DnsRecordSet["emailSecurity"]> = {};
+
+  if (bimiRows?.length) {
+    const raw = bimiRows.map((r) => r.join("")).find((t) => /v=BIMI1/i.test(t));
+    if (raw) {
+      const logoUrl = raw.match(/\bl=([^;\s]+)/i)?.[1];
+      const authorityUrl = raw.match(/\ba=([^;\s]+)/i)?.[1];
+      emailSecurity.bimi = { raw, logoUrl, authorityUrl };
+    }
+  }
+
+  if (mtaStsRows?.length) {
+    const raw = mtaStsRows.map((r) => r.join("")).find((t) => /v=STSv1/i.test(t));
+    if (raw) {
+      const id = raw.match(/\bid=([^;\s]+)/i)?.[1];
+      let mode: string | undefined;
+      let maxAge: number | undefined;
+      const mx: string[] = [];
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        const res = await fetch(`https://mta-sts.${domain}/.well-known/mta-sts.txt`, { signal: controller.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const text = await res.text();
+          for (const line of text.split("\n")) {
+            const [k, v] = line.split(":").map((s) => s.trim());
+            if (k === "mode") mode = v;
+            else if (k === "max_age") maxAge = Number.parseInt(v, 10);
+            else if (k === "mx" && v) mx.push(v);
+          }
+        }
+      } catch {
+        // ignore policy fetch errors
+      }
+      emailSecurity.mtaSts = { id, mode, maxAge, mx };
+    }
+  }
+
+  if (tlsRptRows?.length) {
+    const raw = tlsRptRows.map((r) => r.join("")).find((t) => /v=TLSRPTv1/i.test(t));
+    if (raw) {
+      const rua = raw.match(/\brua=([^;\s]+)/i)?.[1];
+      emailSecurity.tlsRpt = { raw, rua };
+    }
+  }
+
+  return emailSecurity;
+};
+
 export const getDnsDeepScan = async (target: string, cnameLabels?: string[]): Promise<DnsRecordSet> => {
   const domain = normalizeTarget(target);
   const result = emptyDns();
   const wildcardName = `wildcard-check-${Date.now().toString(36)}.${domain}`;
 
-  const [aRes, aaaaRes, nsRes, mxRes, txtRes, dmarcRes, soaRes, caaRes, dsRes, wildcardRes, cnamesRes] = await Promise.all([
+  const [aRes, aaaaRes, nsRes, mxRes, txtRes, dmarcRes, soaRes, caaRes, dsRes, wildcardRes, cnamesRes, emailSecRes] = await Promise.all([
     safeResolve(() => dns.resolve4(domain), "a lookup", result.warnings),
     safeResolve(() => dns.resolve6(domain), "aaaa lookup", result.warnings),
     safeResolve(() => dns.resolveNs(domain), "ns lookup", result.warnings),
@@ -152,8 +209,11 @@ export const getDnsDeepScan = async (target: string, cnameLabels?: string[]): Pr
     safeResolve(() => dns.resolveCaa(domain), "caa lookup", result.warnings),
     runCommand("dig", ["+short", "DS", domain], 3000),
     safeResolve(() => dns.resolve4(wildcardName), "wildcard lookup", []),
-    resolveKeyCnames(domain, cnameLabels)
+    resolveKeyCnames(domain, cnameLabels),
+    fetchEmailSecurityExtensions(domain)
   ]);
+
+  result.emailSecurity = emailSecRes;
 
   result.a = aRes ?? [];
   result.aaaa = aaaaRes ?? [];

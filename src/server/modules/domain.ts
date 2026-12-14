@@ -41,47 +41,52 @@ export const getDomainProfile = async (target: string, timeoutMs: number): Promi
   };
   const ownership: OwnershipTimelineItem[] = [];
 
-  try {
-    const rdap = await fetchJson<RdapResponse>(`https://rdap.org/domain/${encodeURIComponent(domain)}`, timeoutMs);
-    profile.registry = rdap.handle;
-    profile.statuses = rdap.status ?? [];
-    profile.nameservers = (rdap.nameservers ?? []).map((ns) => ns.ldhName?.toLowerCase()).filter((ns): ns is string => Boolean(ns));
-    profile.registrar = findRoleText(rdap, "registrar");
-    profile.registrantOrg = findRoleText(rdap, "registrant");
-    profile.adminContact = findRoleText(rdap, "administrative");
-    profile.techContact = findRoleText(rdap, "technical");
-    profile.privacyDetected = [profile.registrantOrg, profile.adminContact, profile.techContact].some((value) => /(privacy|redacted|protected|proxy|gdpr)/i.test(value ?? ""));
-    profile.sources.push(rdapSource);
+  const shortTimeout = Math.min(timeoutMs, 5000);
+  const isRoDomain = domain.endsWith(".ro");
 
-    for (const event of rdap.events ?? []) {
-      if (event.eventDate && event.eventAction) {
-        profile.importantDates[event.eventAction] = event.eventDate;
-        ownership.push({
-          date: event.eventDate,
-          type: "rdap",
-          value: event.eventAction,
-          source: rdapSource
-        });
+  if (!isRoDomain) {
+    try {
+      const rdap = await fetchJson<RdapResponse>(`https://rdap.org/domain/${encodeURIComponent(domain)}`, shortTimeout);
+      profile.registry = rdap.handle;
+      profile.statuses = rdap.status ?? [];
+      profile.nameservers = (rdap.nameservers ?? []).map((ns) => ns.ldhName?.toLowerCase()).filter((ns): ns is string => Boolean(ns));
+      profile.registrar = findRoleText(rdap, "registrar");
+      profile.registrantOrg = findRoleText(rdap, "registrant");
+      profile.adminContact = findRoleText(rdap, "administrative");
+      profile.techContact = findRoleText(rdap, "technical");
+      profile.privacyDetected = [profile.registrantOrg, profile.adminContact, profile.techContact].some((value) => /(privacy|redacted|protected|proxy|gdpr)/i.test(value ?? ""));
+      profile.sources.push(rdapSource);
+
+      for (const event of rdap.events ?? []) {
+        if (event.eventDate && event.eventAction) {
+          profile.importantDates[event.eventAction] = event.eventDate;
+          ownership.push({
+            date: event.eventDate,
+            type: "rdap",
+            value: event.eventAction,
+            source: rdapSource
+          });
+        }
       }
+    } catch (error) {
+      profile.sources.push({
+        ...rdapSource,
+        confidence: "low",
+        note: error instanceof Error ? error.message : "rdap failed"
+      });
     }
-  } catch (error) {
-    profile.sources.push({
-      ...rdapSource,
-      confidence: "low",
-      note: error instanceof Error ? error.message : "rdap failed"
-    });
   }
 
   if (!profile.registrar && !profile.registrantOrg && profile.nameservers.length === 0) {
-    const parts = domain.split('.');
+    const parts = domain.split(".");
     while (parts.length > 1) {
-      const candidate = parts.join('.');
-        const whoisServers = ["", "whois.ripe.net", "whois.arin.net", "whois.rotld.ro"]; // empty string means default OS whois
-        
-        for (const server of whoisServers) {
-            try {
-                const args = server ? ["-h", server, candidate] : [candidate];
-                const { stdout } = await runCommand("whois", args, timeoutMs);
+      const candidate = parts.join(".");
+      const whoisServers = isRoDomain ? ["whois.rotld.ro"] : ["", "whois.ripe.net"];
+
+      for (const server of whoisServers) {
+        try {
+          const args = server ? ["-h", server, candidate] : [candidate];
+          const { stdout } = await runCommand("whois", args, shortTimeout);
                 const lower = stdout.toLowerCase();
                 
                 const isExactMatch = lower.includes(`domain name: ${candidate}`) || lower.includes(`domain: ${candidate}`);

@@ -85,21 +85,35 @@ const rdapOrg = (rdap: RdapIpResponse): string | undefined => {
 };
 
 export const fetchReverseIpDomains = async (ip: string, timeoutMs: number): Promise<string[]> => {
+  const t = Math.min(timeoutMs, 5000);
   try {
-    const htResponse = await fetchText(`https://api.hackertarget.com/reversedns/?q=${encodeURIComponent(ip)}`, Math.min(timeoutMs, 8000));
-    if (htResponse && !htResponse.includes("API count exceeded") && !htResponse.includes("error")) {
-      return htResponse
+    const htResponse = await fetchText(`https://api.hackertarget.com/reversedns/?q=${encodeURIComponent(ip)}`, t);
+    if (htResponse && !htResponse.includes("API count exceeded") && !htResponse.toLowerCase().includes("error")) {
+      const domains = htResponse
         .split("\n")
         .map((line) => {
           const parts = line.split(" ");
           return parts.length > 1 ? parts[1].trim() : parts[0].trim();
         })
         .filter((d) => d && d !== ip && d !== "No" && !d.toLowerCase().includes("error") && d.includes("."));
+      if (domains.length > 0) return domains;
     }
   } catch {
-    // ignore
+    // fallback to Robtex
   }
-  return [];
+
+  try {
+    const robtex = await fetchJson<{ pas?: Array<{ o?: string }>; act?: Array<{ o?: string }> }>(
+      `https://freeapi.robtex.com/ipquery/${encodeURIComponent(ip)}`,
+      t
+    );
+    const all = [...(robtex.act ?? []), ...(robtex.pas ?? [])]
+      .map((item) => item.o?.toLowerCase().trim())
+      .filter((d): d is string => Boolean(d && d.includes(".") && d !== ip));
+    return Array.from(new Set(all)).slice(0, 80);
+  } catch {
+    return [];
+  }
 };
 
 export const getIpProfile = async (

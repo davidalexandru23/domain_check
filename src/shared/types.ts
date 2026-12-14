@@ -72,8 +72,18 @@ export type DnsRecordSet = {
   mx: Array<{ exchange: string; priority: number }>;
   txt: string[];
   soa?: string;
+  soaParsed?: { mname?: string; rname?: string };
   caa: string[];
   ptr: Record<string, string[]>;
+  cnames?: Record<string, string[]>;
+  spf?: {
+    raw?: string;
+    ips: string[];
+    includes: string[];
+    providers: string[];
+  };
+  saasVerifications?: string[];
+  dkimSelectors?: string[];
   dnssec: boolean;
   ttl: Record<string, number>;
   wildcard: boolean;
@@ -143,6 +153,11 @@ export type IpProfile = {
   asn: AsnProfile;
   geo: GeoPoint;
   providerType: "cloud" | "cdn" | "isp" | "enterprise" | "unknown";
+  isAnycast?: boolean;
+  abuseEmail?: string;
+  ripeDescr?: string;
+  ripeMaintainer?: string;
+  hostingHints?: string[];
   landlord?: string;
   rirAllocationOwner?: string;
   networkName?: string;
@@ -230,6 +245,19 @@ export type HttpProfile = {
   headers: Record<string, string>;
   cookies: Array<{ name: string; flags: string[] }>;
   technologies: string[];
+  edgePop?: { provider: string; code: string; location?: string };
+  hostingHints?: string[];
+  entityHints?: {
+    companyName?: string;
+    taxId?: string;
+    email?: string;
+    phone?: string;
+    address?: string;
+    agency?: string;
+    sources: string[];
+  };
+  trackingIds?: string[];
+  assetCdns?: string[];
   sensitiveFiles?: string[];
   vhostResponses?: Record<string, number>;
   quicSupported?: boolean;
@@ -411,10 +439,46 @@ export type OriginCandidate = {
   confidence: "high" | "medium" | "low";
 };
 
+export type SiteIdentityProfile = {
+  probableEntity: {
+    name?: string;
+    taxId?: string;
+    agency?: string;
+    contactEmail?: string;
+    sources: string[];
+  };
+  hosting: {
+    provider?: string;
+    serverType: "Shared Hosting" | "VPS / Dedicat" | "Cloud / PaaS" | "Protejat de CDN" | "Necunoscut";
+    serverHostname?: string;
+    originIp?: string;
+    abuseEmail?: string;
+    sharedDomainCount?: number;
+    evidence: string[];
+  };
+  location: {
+    physicalLocation?: string;
+    datacenter?: string;
+    isUnicast: boolean;
+    edgeLocation?: string;
+    edgeProvider?: string;
+  };
+  stack: {
+    dnsProvider?: string;
+    cdnWaf?: string;
+    webServer?: string;
+    cmsTech: string[];
+    mailProvider?: string;
+    saasServices: string[];
+    spfIps: string[];
+  };
+};
+
 export type ScanResult = {
   targetType?: "domain" | "ip" | "email";
   originalTarget?: string;
   dnsHistory?: DnsHistoryEntry[];
+  identityProfile?: SiteIdentityProfile;
   id?: string;
   targetDomain?: string;
   timestamp?: string;

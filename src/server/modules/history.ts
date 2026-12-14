@@ -81,15 +81,19 @@ export const fetchDnsHistory = async (domain: string, timeoutMs: number): Promis
     fetchRobtex(`webmail.${domain}`, "webmail.*")
   ]);
 
+  return deduplicateDnsHistory(history);
+};
+
+export const deduplicateDnsHistory = (history: DnsHistoryEntry[]): DnsHistoryEntry[] => {
   // Merge duplicates across sources
   const merged = new Map<string, DnsHistoryEntry>();
 
   for (const h of history) {
     if (!h.value || !h.type) continue;
-    
+
     // Normalize value to remove priority markings like " (pri 10)" and trailing dots
-    let normValue = h.value.toLowerCase().replace(/ \(pri \d+\)/g, "").replace(/\.$/, "").trim();
-    
+    const normValue = h.value.toLowerCase().replace(/ \(pri \d+\)/g, "").replace(/\.$/, "").trim();
+
     const key = `${h.type}|${normValue}`;
     const existing = merged.get(key);
 
@@ -98,12 +102,12 @@ export const fetchDnsHistory = async (domain: string, timeoutMs: number): Promis
       if (h.value.includes("(pri ") && !existing.value.includes("(pri ")) {
         existing.value = h.value;
       }
-      
+
       // Merge dates
       if (h.firstSeen && existing.firstSeen && new Date(h.firstSeen) < new Date(existing.firstSeen)) {
         existing.firstSeen = h.firstSeen;
       }
-      
+
       // For lastSeen, "Prezent" is always the latest.
       if (h.lastSeen === "Prezent" || existing.lastSeen === "Prezent") {
         existing.lastSeen = "Prezent";
@@ -124,6 +128,10 @@ export const fetchDnsHistory = async (domain: string, timeoutMs: number): Promis
 
   const uniqueHistory = Array.from(merged.values());
 
-  // Sort by firstSeen descending
-  return uniqueHistory.sort((a, b) => new Date(b.firstSeen || 0).getTime() - new Date(a.firstSeen || 0).getTime());
+  // Sort: "Prezent" first, then by firstSeen descending
+  return uniqueHistory.sort((a, b) => {
+    if (a.lastSeen === "Prezent" && b.lastSeen !== "Prezent") return -1;
+    if (b.lastSeen === "Prezent" && a.lastSeen !== "Prezent") return 1;
+    return new Date(b.firstSeen || 0).getTime() - new Date(a.firstSeen || 0).getTime();
+  });
 };

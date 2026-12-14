@@ -1,6 +1,7 @@
 import dns from "node:dns/promises";
 import type { AsnProfile, GeoPoint, IpProfile, SourceRef } from "../../shared/types.js";
-import { classifyProvider, fetchJson } from "../utils.js";
+import { classifyProvider, fetchJson, fetchText } from "../utils.js";
+import { ANYCAST_CDN_ASNS, detectPtrHostingHints } from "./providers.js";
 
 type IpApiResponse = {
   status?: string;
@@ -28,8 +29,21 @@ type RdapIpResponse = {
   port43?: string;
 };
 
+type RipeWhoisResponse = {
+  data?: {
+    records?: Array<Array<{ key?: string; value?: string }>>;
+  };
+};
+
+type RipeAbuseResponse = {
+  data?: {
+    abuse_contacts?: string[];
+  };
+};
+
 const sourceIpApi: SourceRef = { name: "IP-API", url: "http://ip-api.com", confidence: "medium" };
 const sourceRdap: SourceRef = { name: "RDAP IP", url: "https://rdap.org", confidence: "high" };
+const sourceRipeWhois: SourceRef = { name: "RIPEstat WHOIS", url: "https://stat.ripe.net", confidence: "high" };
 
 const parseAsn = (value?: string): AsnProfile => {
   const match = value?.match(/AS(\d+)\s+(.+)/i);
@@ -70,7 +84,30 @@ const rdapOrg = (rdap: RdapIpResponse): string | undefined => {
   return rdap.name ?? rdap.handle;
 };
 
-export const getIpProfile = async (ip: string, timeoutMs: number, fetchHostedDomains: boolean = false): Promise<IpProfile> => {
+export const fetchReverseIpDomains = async (ip: string, timeoutMs: number): Promise<string[]> => {
+  try {
+    const htResponse = await fetchText(`https://api.hackertarget.com/reversedns/?q=${encodeURIComponent(ip)}`, Math.min(timeoutMs, 8000));
+    if (htResponse && !htResponse.includes("API count exceeded") && !htResponse.includes("error")) {
+      return htResponse
+        .split("\n")
+        .map((line) => {
+          const parts = line.split(" ");
+          return parts.length > 1 ? parts[1].trim() : parts[0].trim();
+        })
+        .filter((d) => d && d !== ip && d !== "No" && !d.toLowerCase().includes("error") && d.includes("."));
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+};
+
+export const getIpProfile = async (
+  ip: string,
+  timeoutMs: number,
+  fetchHostedDomains: boolean = false,
+  peeringCache?: Map<string, Promise<any>>
+): Promise<IpProfile> => {
   const sources: SourceRef[] = [];
   let geo: GeoPoint = {};
   let asn: AsnProfile = {};
@@ -79,40 +116,82 @@ export const getIpProfile = async (ip: string, timeoutMs: number, fetchHostedDom
   let networkName: string | undefined;
   let parentNetwork: string | undefined;
   let announcedPrefix: string | undefined;
+  let ripeDescr: string | undefined;
+  let ripeMaintainer: string | undefined;
+  let abuseEmail: string | undefined;
 
-  try {
-    const api = await fetchJson<IpApiResponse>(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city,lat,lon,as,org,isp,query`, timeoutMs);
-    if (api.status === "success") {
-      geo = { country: api.country, region: api.regionName, city: api.city, lat: api.lat, lon: api.lon, source: "IP-API" };
-      asn = { ...asn, ...parseAsn(api.as), org: parseAsn(api.as).org ?? api.org ?? api.isp };
-      sources.push(sourceIpApi);
-    }
-  } catch (error) {
-    sources.push({ ...sourceIpApi, confidence: "low", note: error instanceof Error ? error.message : "ip-api failed" });
+  const shortTimeout = Math.min(timeoutMs, 8000);
+
+  // Run IP-API, RDAP, PTR, RIPEstat WHOIS, RIPEstat Abuse, and optional Reverse IP concurrently
+  const [ipApiRes, rdapRes, ptrRes, ripeWhoisRes, ripeAbuseRes, hostedDomains] = await Promise.all([
+    fetchJson<IpApiResponse>(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city,lat,lon,as,org,isp,query`, shortTimeout).catch((err) => ({ _error: err })),
+    fetchJson<RdapIpResponse>(`https://rdap.org/ip/${encodeURIComponent(ip)}`, shortTimeout).catch((err) => ({ _error: err })),
+    dns.reverse(ip).catch(() => [] as string[]),
+    fetchJson<RipeWhoisResponse>(`https://stat.ripe.net/data/whois/data.json?resource=${encodeURIComponent(ip)}`, shortTimeout).catch(() => undefined),
+    fetchJson<RipeAbuseResponse>(`https://stat.ripe.net/data/abuse-contact-finder/data.json?resource=${encodeURIComponent(ip)}`, shortTimeout).catch(() => undefined),
+    fetchHostedDomains ? fetchReverseIpDomains(ip, shortTimeout) : Promise.resolve([] as string[])
+  ]);
+
+  if ("_error" in ipApiRes) {
+    sources.push({ ...sourceIpApi, confidence: "low", note: ipApiRes._error instanceof Error ? ipApiRes._error.message : "ip-api failed" });
+  } else if (ipApiRes.status === "success") {
+    geo = { country: ipApiRes.country, region: ipApiRes.regionName, city: ipApiRes.city, lat: ipApiRes.lat, lon: ipApiRes.lon, source: "IP-API" };
+    asn = { ...asn, ...parseAsn(ipApiRes.as), org: parseAsn(ipApiRes.as).org ?? ipApiRes.org ?? ipApiRes.isp };
+    sources.push(sourceIpApi);
   }
 
-  try {
-    const rdap = await fetchJson<RdapIpResponse>(`https://rdap.org/ip/${encodeURIComponent(ip)}`, timeoutMs);
-    asn = { ...asn, cidr: rdap.handle, rir: rdap.port43, route: `${rdap.startAddress ?? ""}-${rdap.endAddress ?? ""}` };
-    rirAllocationOwner = rdapOrg(rdap);
-    networkName = rdap.name ?? rdap.handle;
-    parentNetwork = rdap.links?.find((link) => link.rel === "up")?.href;
-    announcedPrefix = rdap.handle;
+  if ("_error" in rdapRes) {
+    sources.push({ ...sourceRdap, confidence: "low", note: rdapRes._error instanceof Error ? rdapRes._error.message : "ip rdap failed" });
+  } else {
+    asn = { ...asn, cidr: rdapRes.handle, rir: rdapRes.port43, route: `${rdapRes.startAddress ?? ""}-${rdapRes.endAddress ?? ""}` };
+    rirAllocationOwner = rdapOrg(rdapRes);
+    networkName = rdapRes.name ?? rdapRes.handle;
+    parentNetwork = rdapRes.links?.find((link) => link.rel === "up")?.href;
+    announcedPrefix = rdapRes.handle;
     sources.push(sourceRdap);
-  } catch (error) {
-    sources.push({ ...sourceRdap, confidence: "low", note: error instanceof Error ? error.message : "ip rdap failed" });
   }
 
-  try {
-    ptr = await dns.reverse(ip);
-  } catch {
-    ptr = [];
+  ptr = ptrRes;
+
+  // Parse RIPEstat WHOIS (rich descr, netname, mnt-by for European/RO allocations)
+  if (ripeWhoisRes?.data?.records?.length) {
+    const descrs: string[] = [];
+    for (const record of ripeWhoisRes.data.records) {
+      for (const field of record) {
+        const k = field.key?.toLowerCase();
+        const v = field.value?.trim();
+        if (!k || !v) continue;
+        if (k === "descr" && descrs.length < 3) descrs.push(v);
+        if (k === "mnt-by" && !ripeMaintainer) ripeMaintainer = v;
+        if (k === "netname" && !networkName) networkName = v;
+        if (k === "org-name" && !rirAllocationOwner) rirAllocationOwner = v;
+      }
+    }
+    if (descrs.length) {
+      ripeDescr = descrs.join(" — ");
+      if (!rirAllocationOwner || rirAllocationOwner === networkName) {
+        rirAllocationOwner = descrs[0];
+      }
+      sources.push(sourceRipeWhois);
+    }
   }
 
-  // PeeringDB enrichment if we have an ASN
+  if (ripeAbuseRes?.data?.abuse_contacts?.length) {
+    abuseEmail = ripeAbuseRes.data.abuse_contacts[0];
+  }
+
+  // Cached PeeringDB lookup per ASN
   if (asn.asn) {
     try {
-      const peeringdb = await fetchJson<any>(`https://www.peeringdb.com/api/net?asn=${asn.asn}`, timeoutMs);
+      const fetchPdb = () => fetchJson<any>(`https://www.peeringdb.com/api/net?asn=${asn.asn}`, shortTimeout);
+      let promise: Promise<any>;
+      if (peeringCache) {
+        if (!peeringCache.has(asn.asn)) peeringCache.set(asn.asn, fetchPdb().catch(() => undefined));
+        promise = peeringCache.get(asn.asn)!;
+      } else {
+        promise = fetchPdb().catch(() => undefined);
+      }
+      const peeringdb = await promise;
       const data = peeringdb?.data?.[0];
       if (data) {
         if (data.name) asn.org = data.name;
@@ -121,27 +200,14 @@ export const getIpProfile = async (ip: string, timeoutMs: number, fetchHostedDom
         asn.ixCount = data.ix_count;
         sources.push({ name: "PeeringDB", url: `https://peeringdb.com/net/${data.id}`, confidence: "high" });
       }
-    } catch (error) {
+    } catch {
       // ignore
     }
   }
 
   const providerType = classifyProvider(asn.org);
-  let hostedDomains: string[] = [];
-  if (fetchHostedDomains) {
-    try {
-      const { fetchText } = await import("../utils.js");
-      const htResponse = await fetchText(`https://api.hackertarget.com/reversedns/?q=${ip}`, timeoutMs);
-      if (htResponse && !htResponse.includes("API count exceeded")) {
-        hostedDomains = htResponse.split("\n")
-          .map(line => {
-            const parts = line.split(" ");
-            return parts.length > 1 ? parts[1].trim() : parts[0].trim();
-          })
-          .filter(domain => domain && domain !== ip && domain !== "No" && !domain.includes("error"));
-      }
-    } catch (e) {}
-  }
+  const isAnycast = providerType === "cdn" || (asn.asn ? ANYCAST_CDN_ASNS.has(asn.asn) : false);
+  const hostingHints = detectPtrHostingHints(ptr);
 
   return {
     hostedDomains,
@@ -150,6 +216,11 @@ export const getIpProfile = async (ip: string, timeoutMs: number, fetchHostedDom
     asn,
     geo,
     providerType,
+    isAnycast,
+    abuseEmail,
+    ripeDescr,
+    ripeMaintainer,
+    hostingHints,
     landlord: asn.org,
     rirAllocationOwner,
     networkName,

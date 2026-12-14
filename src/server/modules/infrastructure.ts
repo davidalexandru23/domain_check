@@ -10,7 +10,7 @@ import type {
   SourceRef,
   UpstreamRelation
 } from "../../shared/types.js";
-import { classifyProvider, fetchJson, unique } from "../utils.js";
+import { classifyProvider, fetchJson, processInChunks, unique } from "../utils.js";
 
 type RipeRoutingStatus = {
   data?: {
@@ -123,14 +123,22 @@ const fetchRipeNeighbours = async (asn: string, timeoutMs: number): Promise<{ up
 };
 
 const fetchPeeringDb = async (asn: string, timeoutMs: number) => {
-  const response = await fetchJson<PeeringDbNet>(`https://www.peeringdb.com/api/net?asn=${encodeURIComponent(asn)}&depth=2`, timeoutMs);
+  const response = await fetchJson<PeeringDbNet>(`https://www.peeringdb.com/api/net?asn=${encodeURIComponent(asn)}&depth=2`, Math.min(timeoutMs, 8000));
   const net = response.data?.[0];
   const ixPresence = (net?.netixlan_set ?? [])
     .map((item) => (typeof item === "number" ? undefined : item.name ?? item.ixlan?.name))
     .filter((item): item is string => Boolean(item))
     .slice(0, 10);
   const facilityPresence = (net?.netfac_set ?? [])
-    .map((item) => (typeof item === "number" ? undefined : item.name ?? item.fac?.name))
+    .map((item: any) => {
+      if (typeof item === "number") return undefined;
+      const name = item.name ?? item.fac?.name;
+      const city = item.city ?? item.fac?.city;
+      const country = item.country ?? item.fac?.country;
+      if (!name) return undefined;
+      const loc = [city, country].filter(Boolean).join(", ");
+      return loc ? `${name} (${loc})` : name;
+    })
     .filter((item): item is string => Boolean(item))
     .slice(0, 10);
   return {
@@ -189,13 +197,43 @@ export const buildInfrastructureSupplyChain = async (
   timeoutMs: number
 ): Promise<{ infrastructure: InfrastructureSupplyChain; ips: IpProfile[] }> => {
   const warnings: string[] = [];
-  const enrichedIps: IpProfile[] = [];
+  const shortTimeout = Math.min(timeoutMs, 8000);
 
-  for (const ip of ips) {
+  // Per-scan ASN caches to avoid querying RIPE neighbours & PeeringDB repeatedly for the same ASN
+  const neighboursCache = new Map<string, Promise<{ upstreams: UpstreamRelation[]; peers: UpstreamRelation[] } | null>>();
+  const peeringCache = new Map<string, Promise<Awaited<ReturnType<typeof fetchPeeringDb>> | null>>();
+
+  const getCachedNeighbours = (asn: string) => {
+    if (!neighboursCache.has(asn)) {
+      neighboursCache.set(
+        asn,
+        fetchRipeNeighbours(asn, shortTimeout).catch((error) => {
+          warnings.push(`RIPE neighbours failed for AS${asn}: ${error instanceof Error ? error.message : "unknown error"}`);
+          return null;
+        })
+      );
+    }
+    return neighboursCache.get(asn)!;
+  };
+
+  const getCachedPeering = (asn: string) => {
+    if (!peeringCache.has(asn)) {
+      peeringCache.set(
+        asn,
+        fetchPeeringDb(asn, shortTimeout).catch((error) => {
+          warnings.push(`PeeringDB failed for AS${asn}: ${error instanceof Error ? error.message : "unknown error"}`);
+          return null;
+        })
+      );
+    }
+    return peeringCache.get(asn)!;
+  };
+
+  const enrichedIps = await processInChunks(ips, 5, async (ip) => {
     let next: IpProfile = { ...ip };
     if (enabled) {
       try {
-        const ripe = await fetchRipeForIp(next, timeoutMs);
+        const ripe = await fetchRipeForIp(next, shortTimeout);
         next = {
           ...next,
           originAsn: ripe.originAsn ?? next.originAsn ?? next.asn.asn,
@@ -207,27 +245,22 @@ export const buildInfrastructureSupplyChain = async (
 
       const asn = next.originAsn ?? next.asn.asn;
       if (asn) {
-        try {
-          const relations = await fetchRipeNeighbours(asn, timeoutMs);
+        const [relations, peering] = await Promise.all([getCachedNeighbours(asn), getCachedPeering(asn)]);
+        if (relations) {
           next = { ...next, upstreams: relations.upstreams, peers: relations.peers };
-        } catch (error) {
-          warnings.push(`RIPE neighbours failed for AS${asn}: ${error instanceof Error ? error.message : "unknown error"}`);
         }
-        try {
-          const peering = await fetchPeeringDb(asn, timeoutMs);
+        if (peering) {
           next = {
             ...next,
             asn: { ...next.asn, org: next.asn.org ?? peering.name },
             ixPresence: peering.ixPresence,
             facilityPresence: peering.facilityPresence
           };
-        } catch (error) {
-          warnings.push(`PeeringDB failed for AS${asn}: ${error instanceof Error ? error.message : "unknown error"}`);
         }
       }
     }
-    enrichedIps.push(next);
-  }
+    return next;
+  });
 
   const chains: IpSupplyChain[] = enrichedIps.map((ip) => {
     const signals = leaseSignalsFor(ip, domainOwner);

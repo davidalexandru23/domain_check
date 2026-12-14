@@ -43,11 +43,26 @@ export const collectCtSubdomains = async (domain: string, timeoutMs: number) => 
         };
       });
 
-    return { subdomains: unique(subdomains).slice(0, 100), timeline, source: crtSource };
+    const ctCerts = rows
+      .filter((row) => row.not_before && row.issuer_name)
+      .slice(0, 30)
+      .map((row) => {
+        const names = (row.name_value ?? "").split("\n").map((n: string) => n.replace(/^\*\./, "").toLowerCase()).filter((n: string) => n.includes(normDomain));
+        return {
+          domain: names[0] || normDomain,
+          san: unique(names),
+          issuer: row.issuer_name ?? "Unknown",
+          notBefore: row.not_before ?? "",
+          notAfter: row.not_after ?? ""
+        };
+      });
+
+    return { subdomains: unique(subdomains).slice(0, 100), timeline, ctCerts, source: crtSource };
   } catch (error) {
     return {
       subdomains: [],
       timeline: [],
+      ctCerts: [],
       source: { ...crtSource, confidence: "low" as const, note: error instanceof Error ? error.message : "crt failed" }
     };
   }

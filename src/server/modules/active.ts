@@ -66,8 +66,8 @@ export const runDiscreteNmap = async (host: string, options: ActiveOptions): Pro
   let findings: PortFinding[] = [];
   
   if (options.nmap) {
-    const args = ["-sT", "-T2", "--max-retries", "1", "--host-timeout", `${Math.max(5, Math.floor(options.timeoutMs / 1000))}s`, "-p", ports.join(","), host];
-    const result = await runCommand("nmap", args, options.timeoutMs + 2000);
+    const args = ["-sT", "-T4", "--open", "--max-retries", "1", "--host-timeout", `${Math.max(5, Math.min(12, Math.floor(options.timeoutMs / 1000)))}s`, "-p", ports.join(","), host];
+    const result = await runCommand("nmap", args, Math.min(options.timeoutMs, 15000));
     const parsed = parseNmap(host, result.stdout);
     if (parsed.length) findings = parsed.filter((item) => item.state === "open");
   } else {
@@ -149,11 +149,11 @@ export const runTraceroute = async (host: string, enabled: boolean, timeoutMs: n
 
     // Hide source local infrastructure
     if (hopNum <= 3 && ip && (ip.startsWith("10.") || ip.startsWith("192.168.") || ip.match(/^172\.(1[6-9]|2[0-9]|3[0-1])\./))) {
-      ptr = "Host Solutie";
+      ptr = "Rețea locală";
       ip = "-";
     }
 
-    const geo = ptr && ptr !== "Host Solutie" ? iataMap[ptr.match(iataRegex)?.[1]?.toLowerCase() ?? ""] : undefined;
+    const geo = ptr && ptr !== "Rețea locală" ? iataMap[ptr.match(iataRegex)?.[1]?.toLowerCase() ?? ""] : undefined;
     
     hops.push({
       hop: hopNum,

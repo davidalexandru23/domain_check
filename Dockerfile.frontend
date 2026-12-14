@@ -1,12 +1,12 @@
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# Install dependencies
+# Install dependencies reproducibly
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
-# Build the frontend and backend (to get the dist folder)
+# Build the frontend bundle
 COPY . .
 RUN npm run build
 

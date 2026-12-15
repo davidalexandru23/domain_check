@@ -1676,13 +1676,8 @@ function App() {
               <Shield className="h-6 w-6 text-cyanx" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight text-ink">DOMAIN ASM</h1>
-                <span className="hidden sm:inline-block rounded border border-cyanx/25 bg-cyanx/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-cyanx">
-                  OSINT INTELLIGENCE
-                </span>
-              </div>
-              <p className="text-xs text-muted">Platformă enterprise de analiză infrastructură, atribuire, subdomenii și istoric DNS / MX</p>
+              <h1 className="text-xl font-bold tracking-tight text-ink">Domain ASM</h1>
+              <p className="text-xs text-muted">Analiză infrastructură, subdomenii, atribuire și istoric DNS / MX</p>
             </div>
           </div>
           <div className="flex items-center gap-3 print:hidden">

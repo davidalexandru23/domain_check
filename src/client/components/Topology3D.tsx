@@ -192,12 +192,12 @@ function buildTopologyData(result: ScanResult): { nodes: Node3D[]; edges: Edge3D
 
 export function Topology3D({ result, onPivot }: { result: ScanResult; onPivot: (target: string) => void }) {
   const [mode, setMode] = React.useState<"3d" | "2d">("3d");
-  const [autoRotate, setAutoRotate] = React.useState(true);
+  const [autoRotate, setAutoRotate] = React.useState(false);
   const [hovered, setHovered] = React.useState<ProjectedNode | null>(null);
 
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
-  const rotRef = React.useRef({ x: 0.28, y: -0.35 });
-  const zoomRef = React.useRef(1.0);
+  const rotRef = React.useRef({ x: 0.22, y: -0.25 });
+  const zoomRef = React.useRef(0.92);
   const dragRef = React.useRef<{ active: boolean; lastX: number; lastY: number; moved: boolean }>({
     active: false,
     lastX: 0,
@@ -290,42 +290,39 @@ export function Topology3D({ result, onPivot }: { result: ScanResult; onPivot: (
       projected.sort((a, b) => b.depth - a.depth);
       projectedRef.current = projected;
 
-      // Draw nodes & crisp labels
+      // Draw nodes & crisp labels (all fully visible, no dim fog)
       for (const p of projected) {
-        const alpha = Math.max(0.32, Math.min(1, 1 - (p.depth + 220) / 760));
-        const r = Math.max(4, p.radius * p.scale);
+        const r = Math.max(5, p.radius * p.scale);
 
         // Subtle outer glow
-        const grad = ctx.createRadialGradient(p.sx, p.sy, r * 0.2, p.sx, p.sy, r * 2.4);
+        const grad = ctx.createRadialGradient(p.sx, p.sy, r * 0.2, p.sx, p.sy, r * 2.2);
         grad.addColorStop(0, `${p.color}55`);
         grad.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(p.sx, p.sy, r * 2.4, 0, Math.PI * 2);
+        ctx.arc(p.sx, p.sy, r * 2.2, 0, Math.PI * 2);
         ctx.fill();
 
         // Core sphere
-        ctx.globalAlpha = alpha;
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
         ctx.fill();
 
-        // Crisp border ring for pivotable nodes
-        ctx.strokeStyle = p.pivotTarget ? "#f8fafc" : "rgba(248, 250, 252, 0.35)";
-        ctx.lineWidth = p.id === "root" ? 2 : 1;
+        // Crisp border ring
+        ctx.strokeStyle = p.pivotTarget ? "#f8fafc" : "rgba(248, 250, 252, 0.45)";
+        ctx.lineWidth = p.id === "root" ? 2 : 1.1;
         ctx.stroke();
 
-        // Label
-        const shortLabel = p.label.length > 26 ? p.label.slice(0, 24) + "…" : p.label;
-        ctx.font = `${p.id === "root" ? "600 12px" : "500 10.5px"} ui-monospace, SFMono-Regular, Menlo, monospace`;
+        // Label (fully opaque and legible)
+        const shortLabel = p.label.length > 28 ? p.label.slice(0, 26) + "…" : p.label;
+        ctx.font = `${p.id === "root" ? "600 12px" : "500 11px"} ui-monospace, SFMono-Regular, Menlo, monospace`;
         ctx.textAlign = "center";
         const tw = ctx.measureText(shortLabel).width;
-        ctx.fillStyle = "rgba(7, 11, 18, 0.82)";
-        ctx.fillRect(p.sx - tw / 2 - 5, p.sy + r + 5, tw + 10, 16);
-        ctx.fillStyle = p.id === "root" ? "#f8fafc" : "#cbd5e1";
-        ctx.fillText(shortLabel, p.sx, p.sy + r + 16);
-        ctx.globalAlpha = 1;
+        ctx.fillStyle = "rgba(7, 11, 18, 0.88)";
+        ctx.fillRect(p.sx - tw / 2 - 5, p.sy + r + 5, tw + 10, 17);
+        ctx.fillStyle = p.id === "root" ? "#ffffff" : "#e2e8f0";
+        ctx.fillText(shortLabel, p.sx, p.sy + r + 17);
       }
 
       rafId = window.requestAnimationFrame(render);
@@ -344,9 +341,9 @@ export function Topology3D({ result, onPivot }: { result: ScanResult; onPivot: (
           <button
             type="button"
             onClick={() => setMode("3d")}
-            className="btn-ghost text-xs flex items-center gap-1.5 border border-line bg-panel2 px-2.5 py-1 text-cyanx hover:border-cyanx/60"
+            className="btn-ghost text-xs font-semibold flex items-center gap-2 border border-cyanx/40 bg-cyanx/10 px-4 py-2 text-cyanx hover:bg-cyanx/20"
           >
-            <Box size={13} /> Comută la Topologie 3D
+            <Box size={15} /> Vedere 3D
           </button>
         </div>
         <EntityGraph result={result} onPivot={onPivot} />
@@ -378,20 +375,18 @@ export function Topology3D({ result, onPivot }: { result: ScanResult; onPivot: (
         <div className="flex items-center gap-2 text-lg font-semibold text-ink">
           <Box size={18} className="text-cyanx" />
           <h2>Topologie Infrastructură 3D</h2>
-          <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-cyanx/10 border border-cyanx/25 text-[11px] font-mono text-cyanx">
-            INTERACTIV • {nodes.length} NODURI
-          </span>
+          <span className="text-xs font-mono text-muted">({nodes.length} noduri)</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
             type="button"
             onClick={() => setAutoRotate((v) => !v)}
-            className="btn-ghost border border-line bg-panel2 px-2 py-1 text-muted hover:text-ink flex items-center gap-1"
+            className="btn-ghost border border-line bg-panel2 px-2.5 py-1.5 text-muted hover:text-ink flex items-center gap-1.5"
             title="Pornește / oprește rotația automată"
           >
-            {autoRotate ? <Pause size={12} /> : <Play size={12} />}
-            <span className="hidden sm:inline">{autoRotate ? "Pauză" : "Orbit"}</span>
+            {autoRotate ? <Pause size={13} /> : <Play size={13} />}
+            <span className="hidden sm:inline">{autoRotate ? "Pauză" : "Auto-rotație"}</span>
           </button>
           <button
             type="button"
@@ -399,7 +394,7 @@ export function Topology3D({ result, onPivot }: { result: ScanResult; onPivot: (
             className="btn-ghost border border-line bg-panel2 p-1.5 text-muted hover:text-ink"
             title="Zoom In"
           >
-            <ZoomIn size={13} />
+            <ZoomIn size={14} />
           </button>
           <button
             type="button"
@@ -407,25 +402,25 @@ export function Topology3D({ result, onPivot }: { result: ScanResult; onPivot: (
             className="btn-ghost border border-line bg-panel2 p-1.5 text-muted hover:text-ink"
             title="Zoom Out"
           >
-            <ZoomOut size={13} />
+            <ZoomOut size={14} />
           </button>
           <button
             type="button"
             onClick={() => {
-              rotRef.current = { x: 0.28, y: -0.35 };
-              zoomRef.current = 1.0;
+              rotRef.current = { x: 0.22, y: -0.25 };
+              zoomRef.current = 0.92;
             }}
             className="btn-ghost border border-line bg-panel2 p-1.5 text-muted hover:text-ink"
             title="Resetează camera"
           >
-            <RotateCcw size={13} />
+            <RotateCcw size={14} />
           </button>
           <button
             type="button"
             onClick={() => setMode("2d")}
-            className="btn-ghost border border-line bg-panel2 px-2 py-1 text-muted hover:text-ink flex items-center gap-1"
+            className="btn-ghost border border-cyanx/40 bg-cyanx/10 px-4 py-1.5 text-xs font-semibold text-cyanx hover:bg-cyanx/20 flex items-center gap-1.5"
           >
-            <Share2 size={12} /> 2D
+            <Share2 size={14} /> Vedere 2D
           </button>
         </div>
       </div>

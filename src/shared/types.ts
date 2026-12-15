@@ -578,6 +578,22 @@ export type WebOsintProfile = {
   };
 };
 
+export type SubdomainDetail = {
+  hostname: string;
+  category: "Web / App" | "Email" | "Admin / Panel" | "API / Dev" | "VPN / Remote" | "CDN / Assets" | "Infrastructură";
+  ips: string[];
+  cname?: string;
+  provider?: string;
+  asn?: string;
+  isCdn: boolean;
+  isDirectOriginCandidate: boolean;
+  httpStatus?: number;
+  httpTitle?: string;
+  httpServer?: string;
+  danglingCname?: boolean;
+  sources: string[];
+};
+
 export type ScanResult = {
   targetType?: "domain" | "ip" | "email" | "handle";
   originalTarget?: string;
@@ -585,6 +601,7 @@ export type ScanResult = {
   identityProfile?: SiteIdentityProfile;
   emailOsint?: EmailOsintProfile;
   webOsint?: WebOsintProfile;
+  subdomainDetails?: SubdomainDetail[];
   id?: string;
   targetDomain?: string;
   timestamp?: string;

@@ -24,7 +24,8 @@ import {
 } from "lucide-react";
 import type { ActiveOptions, ScanJob, ScanMode, ScanResult } from "../shared/types";
 import { Documentation } from "./Documentation";
-import { EntityGraph } from "./components/EntityGraph";
+import { Topology3D } from "./components/Topology3D";
+import { SubdomainExplorer } from "./components/SubdomainExplorer";
 import { EmailOsintCard, IpThreatIntelCard, WebOsintCard } from "./components/OsintCards";
 import { CrossScanBanner, ReportActionsBar } from "./components/ScanInsights";
 import "./styles.css";
@@ -373,13 +374,13 @@ function IdentityProfileCard({ result, onPivot }: { result: ScanResult; onPivot:
         Profil Infrastructură & Identitate
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 text-sm">
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 text-sm">
         {/* 1. Client / Firmă */}
-        <div className="rounded border border-line bg-panel2 p-3 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted">
-            <Building2 size={14} className="text-cyanx" /> Client / Entitate
+        <div className="rounded-md border border-line bg-panel2/80 p-3.5 space-y-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+            <Building2 size={14} className="text-cyanx shrink-0" /> Client / Entitate
           </div>
-          <div className="font-semibold text-ink">
+          <div className="font-semibold text-ink wrap-anywhere">
             {id.probableEntity.name || <span className="text-muted font-normal">Nedeterminat</span>}
           </div>
           {id.probableEntity.taxId && (
@@ -388,12 +389,12 @@ function IdentityProfileCard({ result, onPivot }: { result: ScanResult; onPivot:
             </div>
           )}
           {id.probableEntity.contactEmail && (
-            <div className="text-xs text-muted break-all">
+            <div className="text-xs text-muted wrap-anywhere">
               Contact:{" "}
               <button
                 type="button"
                 onClick={() => onPivot(id.probableEntity.contactEmail!)}
-                className="text-cyanx hover:underline font-mono"
+                className="text-cyanx hover:underline font-mono wrap-anywhere text-left"
                 title="Click pentru pivotare pe acest email"
               >
                 {id.probableEntity.contactEmail}
@@ -401,21 +402,21 @@ function IdentityProfileCard({ result, onPivot }: { result: ScanResult; onPivot:
             </div>
           )}
           {id.probableEntity.agency && (
-            <div className="text-xs text-muted">
+            <div className="text-xs text-muted wrap-anywhere">
               Agenție web: <span className="text-ink">{id.probableEntity.agency}</span>
             </div>
           )}
           {id.probableEntity.sources.length > 0 && (
-            <div className="text-[11px] text-muted pt-1">Surse: {id.probableEntity.sources.join(", ")}</div>
+            <div className="text-[11px] text-muted pt-1 wrap-anywhere">Surse: {id.probableEntity.sources.join(", ")}</div>
           )}
         </div>
 
         {/* 2. Hosting & Tip Server */}
-        <div className="rounded border border-line bg-panel2 p-3 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted">
-            <Server size={14} className="text-cyanx" /> Hosting & Server
+        <div className="rounded-md border border-line bg-panel2/80 p-3.5 space-y-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+            <Server size={14} className="text-cyanx shrink-0" /> Hosting & Server
           </div>
-          <div className="font-semibold text-ink">
+          <div className="font-semibold text-ink wrap-anywhere">
             {id.hosting.provider || <span className="text-muted font-normal">Nedeterminat</span>}
           </div>
           <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -423,7 +424,7 @@ function IdentityProfileCard({ result, onPivot }: { result: ScanResult; onPivot:
               {id.hosting.serverType}
             </span>
             {id.hosting.sharedDomainCount ? (
-              <span className="px-2 py-0.5 rounded bg-panel border border-line text-muted text-xs">
+              <span className="px-2 py-0.5 rounded bg-panel border border-line text-muted text-xs tabular-nums">
                 {id.hosting.sharedDomainCount} domenii pe IP
               </span>
             ) : null}
@@ -442,23 +443,23 @@ function IdentityProfileCard({ result, onPivot }: { result: ScanResult; onPivot:
             </div>
           )}
           {id.hosting.serverHostname && (
-            <div className="text-xs text-muted break-all">
+            <div className="text-xs text-muted wrap-anywhere">
               PTR: <span className="font-mono text-ink">{id.hosting.serverHostname}</span>
             </div>
           )}
           {id.hosting.abuseEmail && (
-            <div className="text-xs text-muted break-all">
+            <div className="text-xs text-muted wrap-anywhere">
               Abuse: <span className="font-mono text-ink">{id.hosting.abuseEmail}</span>
             </div>
           )}
         </div>
 
         {/* 3. Locație Fizică vs Edge CDN */}
-        <div className="rounded border border-line bg-panel2 p-3 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted">
-            <MapPin size={14} className="text-cyanx" /> Locație Fizică
+        <div className="rounded-md border border-line bg-panel2/80 p-3.5 space-y-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+            <MapPin size={14} className="text-cyanx shrink-0" /> Locație Fizică
           </div>
-          <div className="font-semibold text-ink">
+          <div className="font-semibold text-ink wrap-anywhere">
             {id.location.physicalLocation || (
               <span className="text-muted font-normal">
                 {id.location.edgeLocation ? "Ascunsă în spatele CDN" : "Nedeterminată"}
@@ -466,7 +467,7 @@ function IdentityProfileCard({ result, onPivot }: { result: ScanResult; onPivot:
             )}
           </div>
           {id.location.datacenter && (
-            <div className="text-xs text-muted">
+            <div className="text-xs text-muted wrap-anywhere">
               Datacenter: <span className="text-ink">{id.location.datacenter}</span>
             </div>
           )}
@@ -476,49 +477,49 @@ function IdentityProfileCard({ result, onPivot }: { result: ScanResult; onPivot:
             </span>
           )}
           {id.location.edgeLocation && (
-            <div className="pt-1 border-t border-line/60 text-xs">
+            <div className="pt-1.5 border-t border-line/60 text-xs">
               <div className="text-muted">Edge CDN (Anycast):</div>
-              <div className="text-ink font-medium">{id.location.edgeProvider} — {id.location.edgeLocation}</div>
+              <div className="text-ink font-medium wrap-anywhere">{id.location.edgeProvider} — {id.location.edgeLocation}</div>
             </div>
           )}
         </div>
 
         {/* 4. Stack Infrastructură */}
-        <div className="rounded border border-line bg-panel2 p-3 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted">
-            <Globe2 size={14} className="text-cyanx" /> Stack Tehnic
+        <div className="rounded-md border border-line bg-panel2/80 p-3.5 space-y-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+            <Globe2 size={14} className="text-cyanx shrink-0" /> Stack Tehnic
           </div>
           {id.stack.dnsProvider && (
-            <div className="text-xs text-muted">
+            <div className="text-xs text-muted wrap-anywhere">
               DNS: <span className="text-ink font-medium">{id.stack.dnsProvider}</span>
             </div>
           )}
           {id.stack.cdnWaf && (
-            <div className="text-xs text-muted">
+            <div className="text-xs text-muted wrap-anywhere">
               CDN / WAF: <span className="text-ink font-medium">{id.stack.cdnWaf}</span>
             </div>
           )}
           {id.stack.webServer && (
-            <div className="text-xs text-muted">
+            <div className="text-xs text-muted wrap-anywhere">
               Web Server: <span className="text-ink font-medium">{id.stack.webServer}</span>
             </div>
           )}
           {id.stack.mailProvider && (
-            <div className="text-xs text-muted">
+            <div className="text-xs text-muted wrap-anywhere">
               Email: <span className="text-ink font-medium">{id.stack.mailProvider}</span>
             </div>
           )}
           {id.stack.cmsTech.length > 0 && (
             <div className="flex flex-wrap gap-1 pt-1">
               {id.stack.cmsTech.slice(0, 5).map((t, i) => (
-                <span key={i} className="px-1.5 py-0.5 rounded bg-panel border border-line text-[11px] text-ink">
+                <span key={i} className="px-1.5 py-0.5 rounded bg-panel border border-line text-[11px] text-ink wrap-anywhere">
                   {t}
                 </span>
               ))}
             </div>
           )}
           {id.stack.saasServices.length > 0 && (
-            <div className="text-[11px] text-muted pt-1">
+            <div className="text-[11px] text-muted pt-1 wrap-anywhere">
               SaaS (TXT/CNAME): <span className="text-ink/80">{id.stack.saasServices.slice(0, 6).join(", ")}</span>
             </div>
           )}
@@ -809,19 +810,11 @@ function EmailInfrastructureSection({
               Array.from(groupedMx.values()).map((group, i) => {
                 const first = group[0];
                 return (
-                  <div key={i} className="mb-6 relative space-y-2 border-l-2 border-purple-500/30 ml-[10.5rem]">
-                    <div className="-ml-[10.5rem]">
-                      <InfraNode label="Domeniu" val={result.domain.domain} />
-                    </div>
-                    <div className="-ml-[10.5rem]">
-                      <InfraNode label="Server MX" val={first.hostname} />
-                    </div>
-                    <div className="-ml-[10.5rem]">
-                      <InfraNode label="Adrese IP" val={`${group.length} adrese: ${group.map((g) => g.ip).join(", ")}`} />
-                    </div>
-                    <div className="-ml-[10.5rem]">
-                      <InfraNode label="Furnizor Email" val={first.ownershipChain?.emailProvider?.identity || ""} />
-                    </div>
+                  <div key={i} className="mb-5 space-y-2 rounded border border-purple-500/20 bg-panel/60 p-3">
+                    <InfraNode label="Domeniu" val={result.domain.domain} />
+                    <InfraNode label="Server MX" val={first.hostname} />
+                    <InfraNode label="Adrese IP" val={`${group.length} adrese: ${group.map((g) => g.ip).join(", ")}`} />
+                    <InfraNode label="Furnizor Email" val={first.ownershipChain?.emailProvider?.identity || ""} />
                   </div>
                 );
               })
@@ -941,10 +934,10 @@ function AttributionSummary({ result }: { result: ScanResult }) {
 function InfraNode({ label, val }: { label: string; val: string }) {
   const display = !val || val === "UNKNOWN" ? "Nedeterminat" : val;
   return (
-    <div className="flex items-center gap-3">
-      <div className="w-40 text-right text-xs uppercase text-muted font-semibold shrink-0">{label}</div>
-      <div className="w-3 h-3 rounded-full bg-cyanx shadow-[0_0_8px_rgba(0,255,255,0.5)] shrink-0" />
-      <div className="flex-1 p-2 rounded bg-panel2 border border-line font-medium text-sm break-all">{display}</div>
+    <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
+      <div className="sm:w-36 sm:text-right text-[11px] uppercase tracking-wider text-muted font-semibold shrink-0">{label}</div>
+      <div className="hidden sm:block w-2.5 h-2.5 rounded-full bg-cyanx shadow-[0_0_8px_rgba(56,189,248,0.5)] shrink-0" />
+      <div className="flex-1 p-2.5 rounded bg-panel2 border border-line font-medium text-sm wrap-anywhere">{display}</div>
     </div>
   );
 }
@@ -958,42 +951,24 @@ function InfrastructureChain({ result }: { result: ScanResult }) {
 
   return (
     <Section title={isIp ? "Lanț de Infrastructură IP" : "2. Lanț de Infrastructură Web"} icon={<Network size={18} />}>
-      <div className="relative space-y-2 border-l-2 border-line/30 ml-[10.5rem]">
+      <div className="space-y-2.5">
+        {!isIp && <InfraNode label="Domeniu" val={result.domain.domain} />}
+        <InfraNode label="Adresă IP" val={isIp ? result.originalTarget ?? mainIp?.ip ?? "" : webOrigin?.ip ?? ""} />
+        <InfraNode label="Prefix IP" val={isIp ? mainIp?.announcedPrefix ?? mainIp?.asn?.cidr ?? "" : web?.ipPrefix?.identity ?? ""} />
+        <InfraNode label="Alocare RIR" val={isIp ? mainIp?.rirAllocationOwner ?? mainIp?.ripeDescr ?? "" : web?.rirAllocation?.identity ?? ""} />
+        <InfraNode label="Origine BGP" val={isIp ? (mainIp?.asn?.asn ? `AS${mainIp.asn.asn}` : "") : web?.asnOperation?.identity ?? ""} />
+        <InfraNode label="Operator Rețea" val={isIp ? mainIp?.asn?.org ?? "" : web?.networkOperation?.identity ?? ""} />
+        <InfraNode label="Furnizor Hosting" val={result.identityProfile?.hosting.provider ?? web?.hostingProvider?.identity ?? ""} />
         {!isIp && (
-          <div className="-ml-[10.5rem]">
-            <InfraNode label="Domeniu" val={result.domain.domain} />
-          </div>
-        )}
-        <div className="-ml-[10.5rem]">
-          <InfraNode label="Adresă IP" val={isIp ? result.originalTarget ?? mainIp?.ip ?? "" : webOrigin?.ip ?? ""} />
-        </div>
-        <div className="-ml-[10.5rem]">
-          <InfraNode label="Prefix IP" val={isIp ? mainIp?.announcedPrefix ?? mainIp?.asn?.cidr ?? "" : web?.ipPrefix?.identity ?? ""} />
-        </div>
-        <div className="-ml-[10.5rem]">
-          <InfraNode label="Alocare RIR" val={isIp ? mainIp?.rirAllocationOwner ?? mainIp?.ripeDescr ?? "" : web?.rirAllocation?.identity ?? ""} />
-        </div>
-        <div className="-ml-[10.5rem]">
-          <InfraNode label="Origine BGP" val={isIp ? (mainIp?.asn?.asn ? `AS${mainIp.asn.asn}` : "") : web?.asnOperation?.identity ?? ""} />
-        </div>
-        <div className="-ml-[10.5rem]">
-          <InfraNode label="Operator Rețea" val={isIp ? mainIp?.asn?.org ?? "" : web?.networkOperation?.identity ?? ""} />
-        </div>
-        <div className="-ml-[10.5rem]">
-          <InfraNode label="Furnizor Hosting" val={result.identityProfile?.hosting.provider ?? web?.hostingProvider?.identity ?? ""} />
-        </div>
-        {!isIp && (
-          <div className="-ml-[10.5rem]">
-            <InfraNode
-              label="Client / Operator"
-              val={
-                result.identityProfile?.probableEntity.name ||
-                (web?.probableCustomer?.identity === "UNKNOWN"
-                  ? web?.applicationOperator?.identity ?? ""
-                  : web?.probableCustomer?.identity ?? "")
-              }
-            />
-          </div>
+          <InfraNode
+            label="Client / Operator"
+            val={
+              result.identityProfile?.probableEntity.name ||
+              (web?.probableCustomer?.identity === "UNKNOWN"
+                ? web?.applicationOperator?.identity ?? ""
+                : web?.probableCustomer?.identity ?? "")
+            }
+          />
         )}
       </div>
     </Section>
@@ -1419,16 +1394,17 @@ function Results({
       <TargetContextBanner result={result} />
       <CrossScanBanner currentJob={job} history={history} onSelectJob={onSelectJob} />
 
-      {/* 1. Primary Identity & Graph */}
+      {/* 1. Primary Identity & 3D Topology */}
       {!isHandle && <IdentityProfileCard result={result} onPivot={onPivot} />}
       <EmailOsintCard result={result} onPivot={onPivot} />
-      <EntityGraph result={result} onPivot={onPivot} />
+      <Topology3D result={result} onPivot={onPivot} />
       {!isHandle && <ScanSummary result={result} />}
 
       {/* 2. For Email scans, put Email Infrastructure & Security front and center */}
       {isEmail && <EmailInfrastructureSection result={result} onPivot={onPivot} title="Infrastructură & Securitate Email" />}
 
-      {/* 3. Domain / Web / IP Infrastructure sections (uncluttered by email policies) */}
+      {/* 3. Domain / Web / IP Infrastructure & Deep Subdomains */}
+      {!isIp && !isEmail && !isHandle && <SubdomainExplorer result={result} onPivot={onPivot} />}
       <IpThreatIntelCard result={result} onPivot={onPivot} />
       <WebOsintCard result={result} />
       <ReverseIpCard result={result} onPivot={onPivot} />
@@ -1643,11 +1619,18 @@ function App() {
     <main className="min-h-screen text-ink">
       <div className="mx-auto max-w-7xl px-4 py-6 overflow-hidden">
         <header className="flex flex-col gap-4 border-b border-line pb-5 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-3">
-            <Shield className="h-7 w-7 text-cyanx" />
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-cyanx/30 bg-cyanx/10">
+              <Shield className="h-6 w-6 text-cyanx" />
+            </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-ink">Domain ASM</h1>
-              <p className="text-xs text-muted">Analiză infrastructură, hosting, atribuire și istoric DNS / MX</p>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl font-bold tracking-tight text-ink">DOMAIN ASM</h1>
+                <span className="hidden sm:inline-block rounded border border-cyanx/25 bg-cyanx/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-cyanx">
+                  OSINT INTELLIGENCE
+                </span>
+              </div>
+              <p className="text-xs text-muted">Platformă enterprise de analiză infrastructură, atribuire, subdomenii și istoric DNS / MX</p>
             </div>
           </div>
           <div className="flex items-center gap-3 print:hidden">
@@ -1717,7 +1700,7 @@ function App() {
 
           {/* Sidebar: History */}
           <div className="w-full lg:w-72 flex-shrink-0 print:hidden">
-            <div className="card h-full flex flex-col">
+            <div className="card lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] flex flex-col">
               <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-wide text-muted border-b border-line pb-2 font-semibold">
                 <Clock size={14} /> Istoric scanări
               </div>

@@ -29,6 +29,7 @@ import { buildSiteIdentityProfile, isAnycastCdnIp } from "./modules/providers.js
 import { collectEmailOsint } from "./modules/emailOsint.js";
 import { collectIpThreatIntel } from "./modules/ipIntel.js";
 import { collectWebOsint } from "./modules/webOsint.js";
+import { collectDetailedSubdomains } from "./modules/subdomains.js";
 import { limitList, unique, parseTargetContext, processInChunks } from "./utils.js";
 
 export type ProgressSink = (progress: Omit<ScanProgress, "scanId" | "at">) => void;
@@ -396,7 +397,9 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
     ...ips.slice(0, 2).map((i) => i.ip)
   ]).slice(0, 3);
 
-  const [supplyChain, webOsintRes, intelResults] = await Promise.all([
+  const rootIsBehindCdn = ips.some((ip) => (dnsResult.a.includes(ip.ip) || dnsResult.aaaa.includes(ip.ip)) && isAnycastCdnIp(ip));
+
+  const [supplyChain, webOsintRes, intelResults, subRes] = await Promise.all([
     buildInfrastructureSupplyChain(profile.registrantOrg, dnsResult, ips, http, options.infrastructureTrace, options.timeoutMs),
     !isEmail ? collectWebOsint(domain, http, options.timeoutMs) : Promise.resolve(undefined),
     Promise.all(
@@ -405,12 +408,26 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
         return collectIpThreatIntel(targetIp, found?.asn.asn, found?.announcedPrefix ?? found?.asn.cidr, options.timeoutMs);
       })
     ),
+    !isEmail
+      ? collectDetailedSubdomains({
+          domain,
+          ctSubdomains: ct.subdomains ?? [],
+          historyEntries,
+          existingIps: ips,
+          rootIsBehindCdn,
+          timeoutMs: options.timeoutMs
+        })
+      : Promise.resolve(undefined),
     reverseIpPromise
   ]);
   ips = supplyChain.ips;
   for (const intel of intelResults) {
     const match = ips.find((i) => i.ip === intel.ip);
     if (match) match.ipIntel = intel;
+  }
+  const subdomainDetails = subRes?.details;
+  if (subRes?.allSubdomains.length) {
+    subdomains = unique([...subdomains, ...subRes.allSubdomains]).slice(0, 120);
   }
 
   // Controlled port scan ONLY for domain scans, and ONLY on non-CDN / non-Google-MX IPs (parallel!)
@@ -602,6 +619,7 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
     identityProfile,
     emailOsint: emailOsintRes,
     webOsint: webOsintRes,
+    subdomainDetails,
     warnings: [
       ...supplyChain.infrastructure.warnings,
       ...(ct.source?.note ? [`Avertisment sursă CT: ${ct.source.note}`] : []),

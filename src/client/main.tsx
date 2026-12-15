@@ -136,6 +136,15 @@ const dbStorage = {
       tx.oncomplete = () => resolve();
       tx.onerror = reject;
     });
+  },
+  async clearScans(): Promise<void> {
+    const db = await this.getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("scans", "readwrite");
+      tx.objectStore("scans").clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = reject;
+    });
   }
 };
 
@@ -1634,6 +1643,12 @@ function App() {
     if (job?.id === id) setJob(null);
   };
 
+  const handleClearHistory = async () => {
+    await dbStorage.clearScans();
+    setHistory([]);
+    setJob(null);
+  };
+
   const loadFromHistory = async (id: string) => {
     try {
       const cachedJob = await dbStorage.getScan(id);
@@ -1748,8 +1763,20 @@ function App() {
           {/* Sidebar: History */}
           <div className="w-full lg:w-72 flex-shrink-0 print:hidden">
             <div className="card lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] flex flex-col">
-              <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-wide text-muted border-b border-line pb-2 font-semibold">
-                <Clock size={14} /> Istoric scanări
+              <div className="mb-4 flex items-center justify-between gap-2 border-b border-line pb-2">
+                <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted font-semibold">
+                  <Clock size={14} /> Istoric scanări
+                </div>
+                {history.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearHistory}
+                    className="inline-flex items-center gap-1 rounded border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-400 hover:bg-red-500/20 transition-colors"
+                    title="Șterge toate căutările din browser și eliberează memoria"
+                  >
+                    <Trash2 size={11} /> Ștergere căutări
+                  </button>
+                )}
               </div>
               <div className="flex-1 overflow-y-auto space-y-2 pr-1">
                 {history.length === 0 && (

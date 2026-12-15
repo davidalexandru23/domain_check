@@ -1210,9 +1210,61 @@ function EvidenceMatrix({ result }: { result: ScanResult }) {
 }
 
 function DnsHistory({ result }: { result: ScanResult }) {
+  const [typeFilter, setTypeFilter] = React.useState<"ALL" | "IP" | "MX" | "NS" | "CERT" | "TXT">("ALL");
+
   if (!result.dnsHistory || result.dnsHistory.length === 0) return null;
+
+  const dates = result.dnsHistory
+    .map((h) => h.firstSeen)
+    .filter((d): d is string => Boolean(d && /^\d{4}-\d{2}-\d{2}/.test(d)))
+    .sort();
+  const oldestDate = dates[0];
+
+  const filtered = result.dnsHistory.filter((h) => {
+    const t = h.type.toUpperCase();
+    if (typeFilter === "IP") return t === "A" || t === "AAAA";
+    if (typeFilter === "MX") return t === "MX" || h.value.includes("(mail.") || h.value.includes("(webmail.");
+    if (typeFilter === "NS") return t === "NS";
+    if (typeFilter === "CERT") return t === "CERT";
+    if (typeFilter === "TXT") return t === "TXT";
+    return true;
+  });
+
+  const filters: Array<{ id: typeof typeFilter; label: string }> = [
+    { id: "ALL", label: `Toate (${result.dnsHistory.length})` },
+    { id: "IP", label: "A / AAAA" },
+    { id: "MX", label: "MX / Mail" },
+    { id: "NS", label: "NS" },
+    { id: "CERT", label: "Certificate CT" },
+    { id: "TXT", label: "TXT" }
+  ];
+
   return (
     <Section title="6. Istoric DNS, MX & Certificate" icon={<Clock size={18} />}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {filters.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setTypeFilter(f.id)}
+              className={`px-2.5 py-1 rounded text-xs font-medium border transition-colors ${
+                typeFilter === f.id
+                  ? "bg-cyanx/15 border-cyanx text-cyanx"
+                  : "bg-panel2 border-line text-muted hover:text-ink"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        {oldestDate && (
+          <span className="px-2.5 py-1 rounded bg-panel2 border border-line text-xs font-mono text-muted">
+            Interval istoric: <strong className="text-cyanx">{oldestDate}</strong> → Prezent
+          </span>
+        )}
+      </div>
+
       <div className="overflow-x-auto rounded border border-line">
         <table className="w-full text-left text-sm">
           <thead className="bg-panel2 text-xs uppercase text-muted">
@@ -1225,12 +1277,12 @@ function DnsHistory({ result }: { result: ScanResult }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {result.dnsHistory.map((h, i) => (
+            {filtered.map((h, i) => (
               <tr key={i} className="hover:bg-panel2/50">
                 <td className="px-4 py-2 font-mono font-semibold text-xs">{h.type}</td>
-                <td className="px-4 py-2 font-mono text-xs break-all">{h.value}</td>
-                <td className="px-4 py-2 text-xs whitespace-nowrap">{h.firstSeen || "-"}</td>
-                <td className="px-4 py-2 text-xs whitespace-nowrap">
+                <td className="px-4 py-2 font-mono text-xs wrap-anywhere">{h.value}</td>
+                <td className="px-4 py-2 text-xs whitespace-nowrap tabular-nums">{h.firstSeen || "-"}</td>
+                <td className="px-4 py-2 text-xs whitespace-nowrap tabular-nums">
                   {h.lastSeen === "Prezent" ? (
                     <span className="px-2 py-0.5 bg-green-500/20 text-green-400 border border-green-500/30 rounded text-xs">
                       Prezent

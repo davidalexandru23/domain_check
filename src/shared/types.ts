@@ -530,6 +530,35 @@ export type EmailOsintProfile = {
 
 export type IpThreatIntel = {
   ip: string;
+  riskScore?: number;
+  riskLevel?: "clean" | "benign-riot" | "low" | "suspicious" | "malicious";
+  riskReasons?: string[];
+  threatFeeds?: string[];
+  greyNoise?: {
+    noise: boolean;
+    riot: boolean;
+    classification?: "malicious" | "benign" | "unknown" | string;
+    name?: string;
+    lastSeen?: string;
+    link?: string;
+  };
+  stopForumSpam?: {
+    appears: boolean;
+    frequency: number;
+    lastSeen?: string;
+    torExit?: boolean;
+  };
+  dshield?: {
+    count: number;
+    attacks: number;
+    maxRisk?: number;
+    threatFeeds?: string[];
+  };
+  abuseIpDb?: {
+    confidenceScore: number;
+    totalReports: number;
+    lastReportedAt?: string;
+  };
   internetDb?: {
     ports: number[];
     hostnames: string[];

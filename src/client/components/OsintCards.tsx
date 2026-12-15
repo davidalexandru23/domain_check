@@ -167,11 +167,46 @@ export function IpThreatIntelCard({ result, onPivot }: { result: ScanResult; onP
   const ipsWithIntel = result.ips.filter((ip) => ip.ipIntel);
   if (ipsWithIntel.length === 0) return null;
 
+  const riskBadge = (level?: string, score?: number) => {
+    switch (level) {
+      case "malicious":
+        return (
+          <span className="px-2.5 py-0.5 rounded bg-red-500/20 border border-red-500/50 text-red-300 font-bold text-xs">
+            MALIȚIOS • RISC {score ?? 0}/100
+          </span>
+        );
+      case "suspicious":
+        return (
+          <span className="px-2.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold text-xs">
+            ACTIVITATE SUSPECTĂ • {score ?? 0}/100
+          </span>
+        );
+      case "benign-riot":
+        return (
+          <span className="px-2.5 py-0.5 rounded bg-green-500/15 border border-green-500/35 text-green-400 font-semibold text-xs">
+            SERVICIU LEGITIM (RIOT)
+          </span>
+        );
+      case "low":
+        return (
+          <span className="px-2.5 py-0.5 rounded bg-cyanx/15 border border-cyanx/35 text-cyanx font-semibold text-xs">
+            RISC SCĂZUT • {score ?? 0}/100
+          </span>
+        );
+      default:
+        return (
+          <span className="px-2.5 py-0.5 rounded bg-green-500/15 border border-green-500/30 text-green-400 font-semibold text-xs">
+            CURAT • 0/100
+          </span>
+        );
+    }
+  };
+
   return (
     <section className="section">
       <div className="mb-4 flex items-center gap-2 text-lg font-semibold text-ink">
         <Bug size={18} className="text-cyanx" />
-        <h2>Reputație IP, Shodan InternetDB & RPKI</h2>
+        <h2>Reputație IP, Activitate Malițioasă, Shodan InternetDB & RPKI</h2>
       </div>
 
       <div className="space-y-4">
@@ -179,9 +214,18 @@ export function IpThreatIntelCard({ result, onPivot }: { result: ScanResult; onP
           const intel = ip.ipIntel!;
           const listedZones = intel.dnsbl.lists.filter((l) => l.listed);
           return (
-            <div key={ip.ip} className="rounded border border-line bg-panel2 p-4">
+            <div
+              key={ip.ip}
+              className={`rounded-lg border p-4 ${
+                intel.riskLevel === "malicious"
+                  ? "border-red-500/45 bg-red-950/15"
+                  : intel.riskLevel === "suspicious"
+                    ? "border-amber-500/40 bg-amber-950/10"
+                    : "border-line bg-panel2"
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-line/60">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onPivot(ip.ip)}
@@ -191,6 +235,7 @@ export function IpThreatIntelCard({ result, onPivot }: { result: ScanResult; onP
                     {ip.ip}
                   </button>
                   {ip.asn.org && <span className="text-xs text-muted">({ip.asn.org})</span>}
+                  {riskBadge(intel.riskLevel, intel.riskScore)}
                 </div>
 
                 <div className="flex flex-wrap gap-2 text-xs">
@@ -202,7 +247,7 @@ export function IpThreatIntelCard({ result, onPivot }: { result: ScanResult; onP
                         : "bg-green-500/15 border-green-500/30 text-green-400"
                     }`}
                   >
-                    {intel.dnsbl.listed ? `Blacklist: ${listedZones.map((z) => z.list).join(", ")}` : "DNSBL: Curat"}
+                    {intel.dnsbl.listed ? `DNSBL: ${listedZones.map((z) => z.list).join(", ")}` : "DNSBL: Curat"}
                   </span>
 
                   {/* Tor badge */}
@@ -229,7 +274,85 @@ export function IpThreatIntelCard({ result, onPivot }: { result: ScanResult; onP
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-3 text-xs">
+              {/* Risk reasons & Threat Feeds alert strip */}
+              {((intel.threatFeeds && intel.threatFeeds.length > 0) || (intel.riskReasons && intel.riskReasons.length > 0)) && (
+                <div className="mb-3 rounded border border-line/70 bg-panel/70 p-2.5 text-xs space-y-1.5">
+                  {intel.threatFeeds && intel.threatFeeds.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-red-400 font-semibold uppercase text-[11px]">Threat Feeds:</span>
+                      {intel.threatFeeds.map((f, idx) => (
+                        <span key={idx} className="px-2 py-0.5 rounded bg-red-500/20 border border-red-500/40 text-red-300 font-medium">
+                          {f}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {intel.riskReasons && intel.riskReasons.length > 0 && (
+                    <div className="text-ink/85">{intel.riskReasons.join(" • ")}</div>
+                  )}
+                </div>
+              )}
+
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 text-xs">
+                {/* Live Reputation Sources (GreyNoise / StopForumSpam / DShield / AbuseIPDB) */}
+                <div className="space-y-1.5">
+                  <div className="uppercase font-semibold text-muted">Reputație & Activitate Suspectă</div>
+                  <div>
+                    <span className="text-muted">GreyNoise: </span>
+                    {intel.greyNoise ? (
+                      <span
+                        className={
+                          intel.greyNoise.classification === "malicious"
+                            ? "text-red-400 font-semibold"
+                            : intel.greyNoise.riot
+                              ? "text-green-400 font-medium"
+                              : intel.greyNoise.noise
+                                ? "text-amber-300 font-medium"
+                                : "text-ink"
+                        }
+                      >
+                        {intel.greyNoise.riot
+                          ? `Legitim (${intel.greyNoise.name || "RIOT"})`
+                          : intel.greyNoise.classification === "malicious"
+                            ? "Malițios"
+                            : intel.greyNoise.noise
+                              ? "Scanner activ (Noise)"
+                              : "Fără activitate ostilă"}
+                      </span>
+                    ) : (
+                      <span className="text-muted/70">neobservat</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-muted">StopForumSpam: </span>
+                    {intel.stopForumSpam?.appears ? (
+                      <span className="text-amber-300 font-medium">
+                        {intel.stopForumSpam.frequency} rapoarte {intel.stopForumSpam.lastSeen ? `(ultimul: ${intel.stopForumSpam.lastSeen})` : ""}
+                      </span>
+                    ) : (
+                      <span className="text-green-400/90">Curat</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-muted">SANS DShield: </span>
+                    {intel.dshield ? (
+                      <span className="text-amber-300 font-medium">
+                        {intel.dshield.attacks} atacuri / {intel.dshield.count} pachete
+                      </span>
+                    ) : (
+                      <span className="text-green-400/90">Fără atacuri raportate</span>
+                    )}
+                  </div>
+                  {intel.abuseIpDb && (
+                    <div>
+                      <span className="text-muted">AbuseIPDB: </span>
+                      <span className={intel.abuseIpDb.confidenceScore >= 25 ? "text-red-400 font-semibold" : "text-green-400"}>
+                        {intel.abuseIpDb.confidenceScore}% ({intel.abuseIpDb.totalReports} rapoarte)
+                      </span>
+                    </div>
+                  )}
+                </div>
+
                 {/* Shodan InternetDB Ports & Tags */}
                 <div className="space-y-1.5">
                   <div className="uppercase font-semibold text-muted">Shodan InternetDB (Pasiv)</div>

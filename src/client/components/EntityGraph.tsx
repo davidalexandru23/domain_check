@@ -84,21 +84,26 @@ export function EntityGraph({ result, onPivot }: { result: ScanResult; onPivot: 
       id: "ip",
       label: originIp,
       sublabel: host?.serverType || "IP Server (click pivot)",
-      x: 700,
+      x: 715,
       y: 175,
       color: "#38bdf8",
       pivotTarget: originIp
     });
-    edges.push({ from: webSourceId, to: "ip", label: loc?.edgeProvider ? "origin / server" : "rezolvă IP" });
+    edges.push({ from: webSourceId, to: "ip", label: loc?.edgeProvider ? "edge / origin" : "rezolvă IP" });
   }
 
-  // 4. Hosting / ASN (bottom-right)
-  if (host?.provider) {
+  // 4. Hosting / ASN (bottom-right) — avoid duplicating CDN node when hosting.provider === edgeProvider
+  const hostingIsSameAsCdn = Boolean(
+    host?.provider &&
+      loc?.edgeProvider &&
+      host.provider.toLowerCase().includes(loc.edgeProvider.toLowerCase())
+  );
+  if (host?.provider && !hostingIsSameAsCdn) {
     nodes.push({
       id: "hosting",
       label: host.provider.length > 24 ? host.provider.slice(0, 22) + "…" : host.provider,
       sublabel: loc?.physicalLocation || "Furnizor Hosting / ASN",
-      x: 700,
+      x: 715,
       y: 285,
       color: "#2dd4bf"
     });
@@ -171,6 +176,7 @@ export function EntityGraph({ result, onPivot }: { result: ScanResult; onPivot: 
             if (!from || !to) return null;
             const mx = (from.x + to.x) / 2;
             const my = (from.y + to.y) / 2;
+            const isHorizontal = Math.abs(from.y - to.y) < 25;
             return (
               <g key={i}>
                 <line
@@ -184,9 +190,12 @@ export function EntityGraph({ result, onPivot }: { result: ScanResult; onPivot: 
                   markerEnd="url(#arrow)"
                 />
                 {edge.label && (
-                  <text x={mx} y={my - 5} textAnchor="middle" fill="#94a3b8" fontSize="10" fontFamily="monospace">
-                    {edge.label}
-                  </text>
+                  <g transform={`translate(${mx}, ${isHorizontal ? my - 10 : my})`}>
+                    <rect x={-38} y={-9} width={76} height={15} rx={4} fill="#0f172a" fillOpacity="0.9" />
+                    <text x={0} y={2} textAnchor="middle" fill="#94a3b8" fontSize="10" fontFamily="monospace">
+                      {edge.label}
+                    </text>
+                  </g>
                 )}
               </g>
             );

@@ -2,6 +2,33 @@ import React from "react";
 import { Link2, GitCompare, Download, Printer } from "lucide-react";
 import type { ScanJob, ScanResult } from "../../shared/types";
 
+const SHARED_PUBLIC_PROVIDER_REGEX =
+  /(google|microsoft|outlook|office365|cloudflare|amazon|aws|fastly|akamai|incapsula|imperva|sucuri|yahoo|proton|zoho|mailgun|sendgrid|postmark|sendinblue|brevo|mailchimp|ovh|mimecast|proofpoint|barracuda|bunny|cdn77)/i;
+
+const FREE_WEBMAIL_REGEX = /@(gmail|googlemail|yahoo|outlook|hotmail|live|icloud|me|proton|protonmail|aol|zoho|gmx|mail|yandex)\./i;
+
+const getCorrelatableWebIps = (res: ScanResult): Set<string> => {
+  if (res.targetType === "email" && res.originalTarget && FREE_WEBMAIL_REGEX.test(res.originalTarget)) {
+    return new Set();
+  }
+  const mxIpSet = new Set(res.mxInfrastructure?.ips ?? []);
+  const valid = new Set<string>();
+  for (const ip of res.ips) {
+    if (ip.isAnycast || ip.providerType === "cdn") continue;
+    // Skip pure MX IPs (e.g. shared Google/Microsoft mail relays) unless also a direct web A/AAAA record
+    const isWebRecord = res.dns.a.includes(ip.ip) || res.dns.aaaa.includes(ip.ip);
+    if (mxIpSet.has(ip.ip) && !isWebRecord) continue;
+    // Skip shared public hyperscaler/mail/CDN providers
+    if (SHARED_PUBLIC_PROVIDER_REGEX.test(ip.asn?.org ?? "") || SHARED_PUBLIC_PROVIDER_REGEX.test(ip.rirAllocationOwner ?? "")) {
+      continue;
+    }
+    // Skip massive shared hosting servers (e.g. 15+ unrelated domains on the same IP)
+    if (ip.hostedDomains && ip.hostedDomains.length >= 15) continue;
+    valid.add(ip.ip);
+  }
+  return valid;
+};
+
 export function CrossScanBanner({
   currentJob,
   history,
@@ -14,10 +41,13 @@ export function CrossScanBanner({
   const res = currentJob.result;
   if (!res) return null;
 
-  const currentIps = new Set(res.ips.filter((i) => !i.isAnycast).map((i) => i.ip));
+  const currentIps = getCorrelatableWebIps(res);
   const currentTaxId = res.identityProfile?.probableEntity.taxId;
   const currentTracking = new Set(res.http.flatMap((h) => h.trackingIds ?? []));
-  const currentEmail = res.identityProfile?.probableEntity.contactEmail;
+  const currentEmail =
+    res.identityProfile?.probableEntity.contactEmail && !FREE_WEBMAIL_REGEX.test(res.identityProfile.probableEntity.contactEmail)
+      ? res.identityProfile.probableEntity.contactEmail.toLowerCase()
+      : undefined;
 
   const matches: Array<{ job: ScanJob; reasons: string[] }> = [];
 
@@ -27,9 +57,10 @@ export function CrossScanBanner({
 
     const reasons: string[] = [];
     const oRes = other.result;
+    const otherIps = getCorrelatableWebIps(oRes);
 
-    const sharedIps = oRes.ips.filter((i) => !i.isAnycast && currentIps.has(i.ip)).map((i) => i.ip);
-    if (sharedIps.length) reasons.push(`IP comun: ${sharedIps[0]}`);
+    const sharedIps = Array.from(otherIps).filter((ip) => currentIps.has(ip));
+    if (sharedIps.length) reasons.push(`IP server dedicat comun: ${sharedIps[0]}`);
 
     if (currentTaxId && oRes.identityProfile?.probableEntity.taxId === currentTaxId) {
       reasons.push(`CUI/CIF identic: ${currentTaxId}`);
@@ -38,7 +69,8 @@ export function CrossScanBanner({
     const sharedTrack = oRes.http.flatMap((h) => h.trackingIds ?? []).find((t) => currentTracking.has(t));
     if (sharedTrack) reasons.push(`Tracking ID comun: ${sharedTrack}`);
 
-    if (currentEmail && oRes.identityProfile?.probableEntity.contactEmail === currentEmail) {
+    const otherEmail = oRes.identityProfile?.probableEntity.contactEmail?.toLowerCase();
+    if (currentEmail && otherEmail && otherEmail === currentEmail) {
       reasons.push(`Email contact comun: ${currentEmail}`);
     }
 

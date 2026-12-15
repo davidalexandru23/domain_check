@@ -634,88 +634,202 @@ function ScanSummary({ result }: { result: ScanResult }) {
   );
 }
 
-function EmailPoliciesCard({ result }: { result: ScanResult }) {
+function EmailInfrastructureSection({
+  result,
+  onPivot,
+  title = "Infrastructură & Securitate Email"
+}: {
+  result: ScanResult;
+  onPivot: (t: string) => void;
+  title?: string;
+}) {
   if (result.targetType === "ip" || result.targetType === "handle") return null;
 
   const hasSpf = result.dns.txt.some((t) => t.toLowerCase().includes("v=spf1"));
   const hasDmarc = result.dns.txt.some((t) => t.toLowerCase().includes("v=dmarc1"));
   const dkimCount = result.dns.dkimSelectors?.length ?? 0;
   const emailSec = result.dns.emailSecurity;
+  const mxs = result.mxInfrastructure?.candidates || [];
+
+  // Group MX candidates by hostname + email provider for clean flow view
+  const groupedMx = new Map<string, typeof mxs>();
+  mxs.forEach((c) => {
+    const key = `${c.hostname}::${c.ownershipChain?.emailProvider?.identity}`;
+    if (!groupedMx.has(key)) groupedMx.set(key, []);
+    groupedMx.get(key)!.push(c);
+  });
 
   return (
-    <Section title="Politici de Securitate Email (SPF / DMARC / DKIM / BIMI / MTA-STS)" icon={<Mail size={18} />}>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className={`p-4 rounded border ${hasSpf ? "bg-green-900/20 border-green-500/30" : "bg-red-900/20 border-red-500/30"}`}>
-          <h3 className="font-semibold text-base mb-1.5">SPF (Sender Policy Framework)</h3>
-          <p className="text-sm text-ink/85">
-            {hasSpf
-              ? "Configurat. Definește serverele autorizate să trimită emailuri în numele domeniului."
-              : "Lipsește politica SPF. Domeniul este expus riscului de spoofing."}
-          </p>
-          {result.dns.spf?.providers?.length ? (
-            <div className="mt-2 text-xs text-muted">
-              Include: <span className="font-mono text-ink/90">{result.dns.spf.providers.join(", ")}</span>
+    <section className="section">
+      <div className="rounded-lg border border-purple-500/30 bg-purple-950/10 p-5 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-500/20 pb-3">
+          <div className="flex items-center gap-2 text-lg font-semibold text-ink">
+            <Mail size={18} className="text-purple-400" />
+            <h2>{title}</h2>
+          </div>
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-500/15 border border-purple-500/30 text-purple-300">
+            Serviciu Email{result.identityProfile?.stack.mailProvider ? ` • ${result.identityProfile.stack.mailProvider}` : ""}
+          </span>
+        </div>
+
+        {/* 1. Politici de securitate email */}
+        <div>
+          <h3 className="text-xs font-bold uppercase tracking-wide text-purple-300 mb-3">
+            Politici de Securitate (SPF / DMARC / DKIM / BIMI / MTA-STS)
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className={`p-4 rounded border ${hasSpf ? "bg-green-900/20 border-green-500/30" : "bg-red-900/20 border-red-500/30"}`}>
+              <h4 className="font-semibold text-base mb-1.5">SPF (Sender Policy Framework)</h4>
+              <p className="text-sm text-ink/85">
+                {hasSpf
+                  ? "Configurat. Definește serverele autorizate să trimită emailuri în numele domeniului."
+                  : "Lipsește politica SPF. Domeniul este expus riscului de spoofing."}
+              </p>
+              {result.dns.spf?.providers?.length ? (
+                <div className="mt-2 text-xs text-muted">
+                  Include: <span className="font-mono text-ink/90">{result.dns.spf.providers.join(", ")}</span>
+                </div>
+              ) : null}
+              {result.dns.spf?.ips?.length ? (
+                <div className="mt-1 text-xs text-muted">
+                  IP-uri autorizate: <span className="font-mono text-cyanx">{result.dns.spf.ips.join(", ")}</span>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-          {result.dns.spf?.ips?.length ? (
-            <div className="mt-1 text-xs text-muted">
-              IP-uri autorizate: <span className="font-mono text-cyanx">{result.dns.spf.ips.join(", ")}</span>
+
+            <div className={`p-4 rounded border ${hasDmarc ? "bg-green-900/20 border-green-500/30" : "bg-red-900/20 border-red-500/30"}`}>
+              <h4 className="font-semibold text-base mb-1.5">DMARC</h4>
+              <p className="text-sm text-ink/85">
+                {hasDmarc
+                  ? "Configurat. Protejează domeniul împotriva falsificării (spoofing) și definește acțiunea pentru mesajele neautentificate."
+                  : "Lipsește înregistrarea DMARC (_dmarc)."}
+              </p>
             </div>
-          ) : null}
-        </div>
 
-        <div className={`p-4 rounded border ${hasDmarc ? "bg-green-900/20 border-green-500/30" : "bg-red-900/20 border-red-500/30"}`}>
-          <h3 className="font-semibold text-base mb-1.5">DMARC</h3>
-          <p className="text-sm text-ink/85">
-            {hasDmarc
-              ? "Configurat. Protejează domeniul împotriva falsificării (spoofing) și definește acțiunea pentru mesajele neautentificate."
-              : "Lipsește înregistrarea DMARC (_dmarc)."}
-          </p>
-        </div>
-
-        <div className={`p-4 rounded border ${dkimCount > 0 ? "bg-green-900/20 border-green-500/30" : "bg-amber-900/20 border-amber-500/30"}`}>
-          <h3 className="font-semibold text-base mb-1.5">DKIM</h3>
-          <p className="text-sm text-ink/85">
-            {dkimCount > 0
-              ? `Semnătură DKIM activă (selectori detectați: ${result.dns.dkimSelectors?.join(", ")}).`
-              : "Nu au fost detectați selectori DKIM comuni (poate folosi un selector personalizat)."}
-          </p>
-        </div>
-      </div>
-
-      {/* BIMI / MTA-STS / TLS-RPT row */}
-      <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-        <div className="rounded border border-line bg-panel2 p-3 flex items-center justify-between gap-2">
-          <div>
-            <div className="font-semibold text-muted uppercase">BIMI (Logo oficial)</div>
-            <div className="mt-0.5 text-ink">
-              {emailSec?.bimi ? "Configurat" : <span className="text-muted">Neconfigurat</span>}
+            <div className={`p-4 rounded border ${dkimCount > 0 ? "bg-green-900/20 border-green-500/30" : "bg-amber-900/20 border-amber-500/30"}`}>
+              <h4 className="font-semibold text-base mb-1.5">DKIM</h4>
+              <p className="text-sm text-ink/85">
+                {dkimCount > 0
+                  ? `Semnătură DKIM activă (selectori detectați: ${result.dns.dkimSelectors?.join(", ")}).`
+                  : "Nu au fost detectați selectori DKIM comuni (poate folosi un selector personalizat)."}
+              </p>
             </div>
           </div>
-          {emailSec?.bimi?.logoUrl && (
-            <img src={emailSec.bimi.logoUrl} alt="BIMI" className="h-8 w-8 rounded bg-white p-0.5 object-contain" />
-          )}
+
+          <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="rounded border border-line bg-panel2 p-3 flex items-center justify-between gap-2">
+              <div>
+                <div className="font-semibold text-muted uppercase">BIMI (Logo oficial)</div>
+                <div className="mt-0.5 text-ink">
+                  {emailSec?.bimi ? "Configurat" : <span className="text-muted">Neconfigurat</span>}
+                </div>
+              </div>
+              {emailSec?.bimi?.logoUrl && (
+                <img src={emailSec.bimi.logoUrl} alt="BIMI" className="h-8 w-8 rounded bg-white p-0.5 object-contain" />
+              )}
+            </div>
+            <div className="rounded border border-line bg-panel2 p-3">
+              <div className="font-semibold text-muted uppercase">MTA-STS (Criptare TLS)</div>
+              <div className="mt-0.5 text-ink">
+                {emailSec?.mtaSts ? (
+                  <span>Activ{emailSec.mtaSts.mode ? ` — mod: ${emailSec.mtaSts.mode}` : ""}</span>
+                ) : (
+                  <span className="text-muted">Neconfigurat</span>
+                )}
+              </div>
+            </div>
+            <div className="rounded border border-line bg-panel2 p-3">
+              <div className="font-semibold text-muted uppercase">TLS-RPT (Raportare TLS)</div>
+              <div className="mt-0.5 text-ink truncate">
+                {emailSec?.tlsRpt ? emailSec.tlsRpt.rua || "Configurat" : <span className="text-muted">Neconfigurat</span>}
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="rounded border border-line bg-panel2 p-3">
-          <div className="font-semibold text-muted uppercase">MTA-STS (Criptare TLS)</div>
-          <div className="mt-0.5 text-ink">
-            {emailSec?.mtaSts ? (
-              <span>
-                Activ{emailSec.mtaSts.mode ? ` — mod: ${emailSec.mtaSts.mode}` : ""}
-              </span>
+
+        {/* 2. Servere MX & Atribuire Email */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-purple-300">
+              Atribuire Servere MX ({mxs.length})
+            </h3>
+            {mxs.length === 0 && <div className="text-muted text-sm">Nu au fost identificate servere MX.</div>}
+            {mxs.map((c, i) => (
+              <div key={i} className="card border-l-4 border-purple-500">
+                <table className="w-full text-sm">
+                  <tbody className="divide-y divide-line/40">
+                    <tr>
+                      <td className="py-1.5 text-muted">Server MX</td>
+                      <td className="py-1.5 font-medium font-mono">
+                        <button type="button" onClick={() => onPivot(c.hostname)} className="text-cyanx hover:underline">
+                          {c.hostname}
+                        </button>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-1.5 text-muted">Adresă IP</td>
+                      <td className="py-1.5 font-medium font-mono">
+                        <button type="button" onClick={() => onPivot(c.ip)} className="text-cyanx hover:underline">
+                          {c.ip}
+                        </button>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-1.5 text-muted">Origine BGP (ASN)</td>
+                      <td className="py-1.5 font-medium">{formatIdentity(c.ownershipChain?.asnOperation?.identity)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-1.5 text-muted">Furnizor email</td>
+                      <td className="py-1.5 font-medium">
+                        {!c.ownershipChain?.emailProvider?.identity || c.ownershipChain.emailProvider.identity === "UNKNOWN" ? (
+                          <span className="text-muted">Nedeterminat (dovezi insuficiente)</span>
+                        ) : (
+                          <>
+                            {c.ownershipChain.emailProvider.identity}
+                            <div className="mt-1">{renderStatus(c.ownershipChain.emailProvider.status)}</div>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-1.5 text-muted">Locație estimată</td>
+                      <td className="py-1.5 font-medium">{formatIdentity(c.ownershipChain?.estimatedLocation?.identity)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-purple-300 mb-3">Flux Email (MX)</h3>
+            {groupedMx.size === 0 ? (
+              <div className="text-muted text-sm">Nu a fost detectată infrastructură de email.</div>
             ) : (
-              <span className="text-muted">Neconfigurat</span>
+              Array.from(groupedMx.values()).map((group, i) => {
+                const first = group[0];
+                return (
+                  <div key={i} className="mb-6 relative space-y-2 border-l-2 border-purple-500/30 ml-[10.5rem]">
+                    <div className="-ml-[10.5rem]">
+                      <InfraNode label="Domeniu" val={result.domain.domain} />
+                    </div>
+                    <div className="-ml-[10.5rem]">
+                      <InfraNode label="Server MX" val={first.hostname} />
+                    </div>
+                    <div className="-ml-[10.5rem]">
+                      <InfraNode label="Adrese IP" val={`${group.length} adrese: ${group.map((g) => g.ip).join(", ")}`} />
+                    </div>
+                    <div className="-ml-[10.5rem]">
+                      <InfraNode label="Furnizor Email" val={first.ownershipChain?.emailProvider?.identity || ""} />
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>
-        <div className="rounded border border-line bg-panel2 p-3">
-          <div className="font-semibold text-muted uppercase">TLS-RPT (Raportare TLS)</div>
-          <div className="mt-0.5 text-ink truncate">
-            {emailSec?.tlsRpt ? emailSec.tlsRpt.rua || "Configurat" : <span className="text-muted">Neconfigurat</span>}
-          </div>
-        </div>
       </div>
-    </Section>
+    </section>
   );
 }
 
@@ -747,138 +861,78 @@ function ReverseIpCard({ result, onPivot }: { result: ScanResult; onPivot: (t: s
 
 function AttributionSummary({ result }: { result: ScanResult }) {
   const dec = result.decoupledOwnership;
-  const isEmail = result.targetType === "email";
+  if (result.targetType === "email" || result.targetType === "ip" || result.targetType === "handle") return null;
 
   return (
-    <Section title="1. Sumar Atribuire" icon={<Shield size={18} />}>
-      <div className={`grid gap-6 ${isEmail ? "grid-cols-1" : "md:grid-cols-2"}`}>
-        {!isEmail && (
-          <div className="card border-l-4 border-cyanx">
-            <h3 className="font-bold mb-4 uppercase text-sm tracking-wide text-cyanx">Atribuire Web</h3>
-            <table className="w-full text-sm">
-              <tbody className="divide-y divide-line/40">
-                <tr>
-                  <td className="py-1.5 text-muted">Server Origin probabil</td>
-                  <td className="py-1.5 font-medium font-mono">{formatIdentity(result.topOriginCandidate?.ip)}</td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 text-muted">Scor de încredere</td>
-                  <td className="py-1.5 font-medium">{result.topOriginCandidate?.confidences.origin ?? 0}/100</td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 text-muted">Alocare IP (RIR)</td>
-                  <td className="py-1.5 font-medium">{formatIdentity(dec?.rirAllocation?.identity)}</td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 text-muted">Origine BGP (ASN)</td>
-                  <td className="py-1.5 font-medium">{formatIdentity(dec?.asnOperation?.identity)}</td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 text-muted">Operator rețea</td>
-                  <td className="py-1.5 font-medium">
-                    {!dec?.networkOperation?.identity || dec.networkOperation.identity === "UNKNOWN" ? (
-                      <span className="text-muted">Nedeterminat (dovezi insuficiente)</span>
-                    ) : (
-                      <>
-                        {dec.networkOperation.identity}
-                        <div className="mt-1">
-                          {renderStatus(dec.networkOperation.confidence > 80 ? "CONFIRMED" : "INFERRED")}
-                        </div>
-                      </>
-                    )}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 text-muted">Furnizor hosting</td>
-                  <td className="py-1.5 font-medium">
-                    {!dec?.hostingProvider?.identity || dec.hostingProvider.identity === "UNKNOWN" ? (
-                      <span className="text-muted">Nedeterminat (dovezi insuficiente)</span>
-                    ) : (
-                      <>
-                        {dec.hostingProvider.identity}
-                        <div className="mt-1">
-                          {renderStatus(dec.hostingProvider.confidence > 80 ? "CONFIRMED" : "INFERRED")}
-                        </div>
-                      </>
-                    )}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 text-muted">Operator aplicație</td>
-                  <td className="py-1.5 font-medium">{formatIdentity(dec?.applicationOperator?.identity)}</td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 text-muted">Client / Deținător probabil</td>
-                  <td className="py-1.5 font-medium">
-                    {formatIdentity(result.identityProfile?.probableEntity.name ?? dec?.probableCustomer?.identity)}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 text-muted">Locație estimată</td>
-                  <td className="py-1.5 font-medium">
-                    {formatIdentity(result.identityProfile?.location.physicalLocation ?? dec?.estimatedLocation?.identity)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        <div className="space-y-4">
-          <h3 className="font-bold uppercase text-sm tracking-wide text-cyanx ml-1">Atribuire Email (MX)</h3>
-          {result.mxInfrastructure?.candidates?.map((c, i) => (
-            <div key={i} className="card border-l-4 border-purple-500">
-              <table className="w-full text-sm">
-                <tbody className="divide-y divide-line/40">
-                  <tr>
-                    <td className="py-1.5 text-muted">Server MX</td>
-                    <td className="py-1.5 font-medium font-mono">{c.hostname}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-1.5 text-muted">Adresă IP</td>
-                    <td className="py-1.5 font-medium font-mono">{c.ip}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-1.5 text-muted">Alocare IP (RIR)</td>
-                    <td className="py-1.5 font-medium">{formatIdentity(c.ownershipChain?.rirAllocation?.identity)}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-1.5 text-muted">Origine BGP (ASN)</td>
-                    <td className="py-1.5 font-medium">{formatIdentity(c.ownershipChain?.asnOperation?.identity)}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-1.5 text-muted">Operator rețea</td>
-                    <td className="py-1.5 font-medium">{formatIdentity(c.ownershipChain?.networkOperation?.identity)}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-1.5 text-muted">Furnizor email</td>
-                    <td className="py-1.5 font-medium">
-                      {!c.ownershipChain?.emailProvider?.identity || c.ownershipChain.emailProvider.identity === "UNKNOWN" ? (
-                        <span className="text-muted">Nedeterminat (dovezi insuficiente)</span>
-                      ) : (
-                        <>
-                          {c.ownershipChain.emailProvider.identity}
-                          <div className="mt-1">{renderStatus(c.ownershipChain.emailProvider.status)}</div>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-1.5 text-muted">Locație estimată</td>
-                    <td className="py-1.5 font-medium">{formatIdentity(c.ownershipChain?.estimatedLocation?.identity)}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-1.5 text-muted">Scor de încredere</td>
-                    <td className="py-1.5 font-medium">{c.ownershipChain?.emailProvider?.confidence ?? 0}/100</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          ))}
-          {!result.mxInfrastructure?.candidates?.length && (
-            <div className="text-muted text-sm ml-1">Nu au fost identificate servere MX.</div>
-          )}
-        </div>
+    <Section title="1. Atribuire Web" icon={<Shield size={18} />}>
+      <div className="card border-l-4 border-cyanx">
+        <h3 className="font-bold mb-4 uppercase text-sm tracking-wide text-cyanx">Atribuire Infrastructură Web</h3>
+        <table className="w-full text-sm">
+          <tbody className="divide-y divide-line/40">
+            <tr>
+              <td className="py-1.5 text-muted">Server Origin probabil</td>
+              <td className="py-1.5 font-medium font-mono">{formatIdentity(result.topOriginCandidate?.ip)}</td>
+            </tr>
+            <tr>
+              <td className="py-1.5 text-muted">Scor de încredere</td>
+              <td className="py-1.5 font-medium">{result.topOriginCandidate?.confidences.origin ?? 0}/100</td>
+            </tr>
+            <tr>
+              <td className="py-1.5 text-muted">Alocare IP (RIR)</td>
+              <td className="py-1.5 font-medium">{formatIdentity(dec?.rirAllocation?.identity)}</td>
+            </tr>
+            <tr>
+              <td className="py-1.5 text-muted">Origine BGP (ASN)</td>
+              <td className="py-1.5 font-medium">{formatIdentity(dec?.asnOperation?.identity)}</td>
+            </tr>
+            <tr>
+              <td className="py-1.5 text-muted">Operator rețea</td>
+              <td className="py-1.5 font-medium">
+                {!dec?.networkOperation?.identity || dec.networkOperation.identity === "UNKNOWN" ? (
+                  <span className="text-muted">Nedeterminat (dovezi insuficiente)</span>
+                ) : (
+                  <>
+                    {dec.networkOperation.identity}
+                    <div className="mt-1">
+                      {renderStatus(dec.networkOperation.confidence > 80 ? "CONFIRMED" : "INFERRED")}
+                    </div>
+                  </>
+                )}
+              </td>
+            </tr>
+            <tr>
+              <td className="py-1.5 text-muted">Furnizor hosting</td>
+              <td className="py-1.5 font-medium">
+                {!dec?.hostingProvider?.identity || dec.hostingProvider.identity === "UNKNOWN" ? (
+                  <span className="text-muted">Nedeterminat (dovezi insuficiente)</span>
+                ) : (
+                  <>
+                    {dec.hostingProvider.identity}
+                    <div className="mt-1">
+                      {renderStatus(dec.hostingProvider.confidence > 80 ? "CONFIRMED" : "INFERRED")}
+                    </div>
+                  </>
+                )}
+              </td>
+            </tr>
+            <tr>
+              <td className="py-1.5 text-muted">Operator aplicație</td>
+              <td className="py-1.5 font-medium">{formatIdentity(dec?.applicationOperator?.identity)}</td>
+            </tr>
+            <tr>
+              <td className="py-1.5 text-muted">Client / Deținător probabil</td>
+              <td className="py-1.5 font-medium">
+                {formatIdentity(result.identityProfile?.probableEntity.name ?? dec?.probableCustomer?.identity)}
+              </td>
+            </tr>
+            <tr>
+              <td className="py-1.5 text-muted">Locație estimată</td>
+              <td className="py-1.5 font-medium">
+                {formatIdentity(result.identityProfile?.location.physicalLocation ?? dec?.estimatedLocation?.identity)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </Section>
   );
@@ -899,93 +953,46 @@ function InfrastructureChain({ result }: { result: ScanResult }) {
   const web = result.decoupledOwnership;
   const webOrigin = result.topOriginCandidate;
   const isIp = result.targetType === "ip";
-  const isEmail = result.targetType === "email";
+  if (result.targetType === "email" || result.targetType === "handle") return null;
   const mainIp = result.ips[0];
 
   return (
-    <Section title="2. Lanț de Infrastructură" icon={<Network size={18} />}>
-      <div className={`grid gap-8 ${isIp || isEmail ? "grid-cols-1" : "lg:grid-cols-2"}`}>
-        {!isEmail && (
-          <div>
-            <h4 className="text-sm font-semibold text-cyanx mb-4 uppercase">{isIp ? "Lanț Rețea IP" : "Flux Web"}</h4>
-            <div className="relative space-y-2 border-l-2 border-line/30 ml-[10.5rem]">
-              {!isIp && (
-                <div className="-ml-[10.5rem]">
-                  <InfraNode label="Domeniu" val={result.domain.domain} />
-                </div>
-              )}
-              <div className="-ml-[10.5rem]">
-                <InfraNode label="Adresă IP" val={isIp ? result.originalTarget ?? mainIp?.ip ?? "" : webOrigin?.ip ?? ""} />
-              </div>
-              <div className="-ml-[10.5rem]">
-                <InfraNode label="Prefix IP" val={isIp ? mainIp?.announcedPrefix ?? mainIp?.asn?.cidr ?? "" : web?.ipPrefix?.identity ?? ""} />
-              </div>
-              <div className="-ml-[10.5rem]">
-                <InfraNode label="Alocare RIR" val={isIp ? mainIp?.rirAllocationOwner ?? mainIp?.ripeDescr ?? "" : web?.rirAllocation?.identity ?? ""} />
-              </div>
-              <div className="-ml-[10.5rem]">
-                <InfraNode label="Origine BGP" val={isIp ? (mainIp?.asn?.asn ? `AS${mainIp.asn.asn}` : "") : web?.asnOperation?.identity ?? ""} />
-              </div>
-              <div className="-ml-[10.5rem]">
-                <InfraNode label="Operator Rețea" val={isIp ? mainIp?.asn?.org ?? "" : web?.networkOperation?.identity ?? ""} />
-              </div>
-              <div className="-ml-[10.5rem]">
-                <InfraNode label="Furnizor Hosting" val={result.identityProfile?.hosting.provider ?? web?.hostingProvider?.identity ?? ""} />
-              </div>
-              {!isIp && (
-                <div className="-ml-[10.5rem]">
-                  <InfraNode
-                    label="Client / Operator"
-                    val={
-                      result.identityProfile?.probableEntity.name ||
-                      (web?.probableCustomer?.identity === "UNKNOWN"
-                        ? web?.applicationOperator?.identity ?? ""
-                        : web?.probableCustomer?.identity ?? "")
-                    }
-                  />
-                </div>
-              )}
-            </div>
+    <Section title={isIp ? "Lanț de Infrastructură IP" : "2. Lanț de Infrastructură Web"} icon={<Network size={18} />}>
+      <div className="relative space-y-2 border-l-2 border-line/30 ml-[10.5rem]">
+        {!isIp && (
+          <div className="-ml-[10.5rem]">
+            <InfraNode label="Domeniu" val={result.domain.domain} />
           </div>
         )}
-
+        <div className="-ml-[10.5rem]">
+          <InfraNode label="Adresă IP" val={isIp ? result.originalTarget ?? mainIp?.ip ?? "" : webOrigin?.ip ?? ""} />
+        </div>
+        <div className="-ml-[10.5rem]">
+          <InfraNode label="Prefix IP" val={isIp ? mainIp?.announcedPrefix ?? mainIp?.asn?.cidr ?? "" : web?.ipPrefix?.identity ?? ""} />
+        </div>
+        <div className="-ml-[10.5rem]">
+          <InfraNode label="Alocare RIR" val={isIp ? mainIp?.rirAllocationOwner ?? mainIp?.ripeDescr ?? "" : web?.rirAllocation?.identity ?? ""} />
+        </div>
+        <div className="-ml-[10.5rem]">
+          <InfraNode label="Origine BGP" val={isIp ? (mainIp?.asn?.asn ? `AS${mainIp.asn.asn}` : "") : web?.asnOperation?.identity ?? ""} />
+        </div>
+        <div className="-ml-[10.5rem]">
+          <InfraNode label="Operator Rețea" val={isIp ? mainIp?.asn?.org ?? "" : web?.networkOperation?.identity ?? ""} />
+        </div>
+        <div className="-ml-[10.5rem]">
+          <InfraNode label="Furnizor Hosting" val={result.identityProfile?.hosting.provider ?? web?.hostingProvider?.identity ?? ""} />
+        </div>
         {!isIp && (
-          <div>
-            <h4 className="text-sm font-semibold text-cyanx mb-4 uppercase">Flux Email (MX)</h4>
-            {(() => {
-              const mxs = result.mxInfrastructure?.candidates || [];
-              if (!mxs.length) return <div className="text-muted text-sm">Nu a fost detectată infrastructură de email.</div>;
-
-              const grouped = new Map<string, typeof mxs>();
-              mxs.forEach((c) => {
-                const key = `${c.hostname}::${c.ownershipChain?.emailProvider?.identity}`;
-                if (!grouped.has(key)) grouped.set(key, []);
-                grouped.get(key)!.push(c);
-              });
-
-              return Array.from(grouped.values()).map((group, i) => {
-                const first = group[0];
-                return (
-                  <div key={i} className="mb-8 relative space-y-2 border-l-2 border-line/30 ml-[10.5rem]">
-                    <div className="-ml-[10.5rem]">
-                      <InfraNode label="Domeniu" val={result.domain.domain} />
-                    </div>
-                    <div className="-ml-[10.5rem]">
-                      <InfraNode label="Server MX" val={first.hostname} />
-                    </div>
-                    <div className="-ml-[10.5rem]">
-                      <InfraNode label="Adrese IP" val={`${group.length} adrese: ${group.map((g) => g.ip).join(", ")}`} />
-                    </div>
-                    <div className="-ml-[10.5rem]">
-                      <InfraNode label="Furnizor Email" val={first.ownershipChain?.emailProvider?.identity || ""} />
-                    </div>
-                    <div className="-ml-[10.5rem]">
-                      <InfraNode label="Status Furnizor" val={first.ownershipChain?.emailProvider?.status || ""} />
-                    </div>
-                  </div>
-                );
-              });
-            })()}
+          <div className="-ml-[10.5rem]">
+            <InfraNode
+              label="Client / Operator"
+              val={
+                result.identityProfile?.probableEntity.name ||
+                (web?.probableCustomer?.identity === "UNKNOWN"
+                  ? web?.applicationOperator?.identity ?? ""
+                  : web?.probableCustomer?.identity ?? "")
+              }
+            />
           </div>
         )}
       </div>
@@ -1403,6 +1410,7 @@ function Results({
   if (!job.result) return null;
   const result = job.result;
   const isIp = result.targetType === "ip";
+  const isEmail = result.targetType === "email";
   const isHandle = result.targetType === "handle";
 
   return (
@@ -1410,18 +1418,31 @@ function Results({
       <ReportActionsBar currentJob={job} history={history} />
       <TargetContextBanner result={result} />
       <CrossScanBanner currentJob={job} history={history} onSelectJob={onSelectJob} />
+
+      {/* 1. Primary Identity & Graph */}
       {!isHandle && <IdentityProfileCard result={result} onPivot={onPivot} />}
       <EmailOsintCard result={result} onPivot={onPivot} />
       <EntityGraph result={result} onPivot={onPivot} />
       {!isHandle && <ScanSummary result={result} />}
-      <EmailPoliciesCard result={result} />
+
+      {/* 2. For Email scans, put Email Infrastructure & Security front and center */}
+      {isEmail && <EmailInfrastructureSection result={result} onPivot={onPivot} title="Infrastructură & Securitate Email" />}
+
+      {/* 3. Domain / Web / IP Infrastructure sections (uncluttered by email policies) */}
       <IpThreatIntelCard result={result} onPivot={onPivot} />
       <WebOsintCard result={result} />
       <ReverseIpCard result={result} onPivot={onPivot} />
-      {!isIp && !isHandle && <AttributionSummary result={result} />}
-      {!isHandle && <InfrastructureChain result={result} />}
-      {!isIp && !isHandle && <OriginCandidates result={result} />}
-      {!isIp && !isHandle && <ConclusionDetails result={result} />}
+      {!isIp && !isEmail && !isHandle && <AttributionSummary result={result} />}
+      {!isEmail && !isHandle && <InfrastructureChain result={result} />}
+      {!isIp && !isEmail && !isHandle && <OriginCandidates result={result} />}
+      {!isIp && !isEmail && !isHandle && <ConclusionDetails result={result} />}
+
+      {/* 4. For Domain scans, show Email service in its own clearly delimited section */}
+      {!isIp && !isEmail && !isHandle && (
+        <EmailInfrastructureSection result={result} onPivot={onPivot} title="Serviciu Email & Securitate (MX / SPF / DMARC / DKIM)" />
+      )}
+
+      {/* 5. Evidence, DNS History & Raw Data */}
       {!isHandle && <EvidenceMatrix result={result} />}
       {!isIp && !isHandle && <DnsHistory result={result} />}
       {!isHandle && <RawEvidence result={result} onPivot={onPivot} />}

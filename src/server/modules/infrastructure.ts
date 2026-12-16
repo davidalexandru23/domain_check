@@ -110,16 +110,76 @@ const fetchRipeForIp = async (ip: IpProfile, timeoutMs: number) => {
   };
 };
 
+const KNOWN_ASN_NAMES: Record<string, string> = {
+  "174": "Cogent Communications",
+  "3356": "Lumen / Level 3",
+  "3257": "GTT Communications",
+  "1299": "Arelion (Telia Carrier)",
+  "2914": "NTT America",
+  "6939": "Hurricane Electric",
+  "6453": "TATA Communications",
+  "6762": "Sparkle (Telecom Italia)",
+  "3320": "Deutsche Telekom",
+  "5511": "Orange OpenTransit",
+  "1273": "Vodafone Carrier",
+  "9009": "M247 Europe",
+  "3223": "Voxility",
+  "8708": "Digi / RCS & RDS (RO)",
+  "8953": "Orange România",
+  "12302": "GTS Telecom (RO)",
+  "9050": "Orange România Communications (ex-Telekom)",
+  "20530": "InterLAN (RO)",
+  "39737": "NetVision / RoNIX",
+  "13335": "Cloudflare",
+  "15169": "Google LLC",
+  "8075": "Microsoft Corp",
+  "16509": "Amazon AWS",
+  "24940": "Hetzner Online",
+  "16276": "OVHcloud",
+  "14061": "DigitalOcean"
+};
+
+const asnNameCache = new Map<string, Promise<string | undefined>>();
+
+const resolveAsnHolder = (asn: string, timeoutMs: number): Promise<string | undefined> => {
+  const clean = String(asn).replace(/^AS/i, "").trim();
+  if (!clean) return Promise.resolve(undefined);
+  if (KNOWN_ASN_NAMES[clean]) return Promise.resolve(KNOWN_ASN_NAMES[clean]);
+  if (!asnNameCache.has(clean)) {
+    asnNameCache.set(
+      clean,
+      fetchJson<{ data?: { holder?: string } }>(
+        `https://stat.ripe.net/data/as-overview/data.json?resource=AS${encodeURIComponent(clean)}`,
+        Math.min(timeoutMs, 3500)
+      )
+        .then((r) => r.data?.holder?.trim() || undefined)
+        .catch(() => undefined)
+    );
+  }
+  return asnNameCache.get(clean)!;
+};
+
 const fetchRipeNeighbours = async (asn: string, timeoutMs: number): Promise<{ upstreams: UpstreamRelation[]; peers: UpstreamRelation[] }> => {
   const response = await fetchJson<RipeNeighbours>(`https://stat.ripe.net/data/asn-neighbours/data.json?resource=AS${encodeURIComponent(asn)}`, timeoutMs);
   const relations = (response.data?.neighbours ?? []).slice(0, 24).map((item): UpstreamRelation => {
     const relationship = item.type === "left" ? "upstream" : item.type === "right" ? "downstream" : item.type === "uncertain" ? "unknown" : "peer";
     return { asn: String(item.asn ?? ""), relationship, source: sourceRipe };
   }).filter((item) => item.asn);
-  return {
-    upstreams: relations.filter((item) => item.relationship === "upstream").slice(0, 8),
-    peers: relations.filter((item) => item.relationship === "peer" || item.relationship === "unknown").slice(0, 8)
-  };
+
+  const upstreams = relations.filter((item) => item.relationship === "upstream").slice(0, 8);
+  const peers = relations.filter((item) => item.relationship === "peer" || item.relationship === "unknown").slice(0, 8);
+
+  // Resolve real company names for upstreams and top peers in parallel (cached!)
+  await Promise.all([
+    ...upstreams.map(async (u) => {
+      u.org = await resolveAsnHolder(u.asn, timeoutMs);
+    }),
+    ...peers.slice(0, 6).map(async (p) => {
+      p.org = await resolveAsnHolder(p.asn, timeoutMs);
+    })
+  ]);
+
+  return { upstreams, peers };
 };
 
 const fetchPeeringDb = async (asn: string, timeoutMs: number) => {

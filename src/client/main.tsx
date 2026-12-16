@@ -26,6 +26,7 @@ import type { ActiveOptions, ScanJob, ScanMode, ScanResult } from "../shared/typ
 import { Documentation } from "./Documentation";
 import { Topology3D } from "./components/Topology3D";
 import { SubdomainExplorer } from "./components/SubdomainExplorer";
+import { HostingIntelligenceCard } from "./components/HostingIntelligenceCard";
 import { EmailOsintCard, IpThreatIntelCard, WebOsintCard } from "./components/OsintCards";
 import { CrossScanBanner, ReportActionsBar } from "./components/ScanInsights";
 import "./styles.css";
@@ -1464,7 +1465,8 @@ function Results({
       {/* 2. For Email scans, put Email Infrastructure & Security front and center */}
       {isEmail && <EmailInfrastructureSection result={result} onPivot={onPivot} title="Infrastructură & Securitate Email" />}
 
-      {/* 3. Domain / Web / IP Infrastructure & Deep Subdomains */}
+      {/* 3. Domain / Web / IP Hosting Dissection, Connections & Deep Subdomains */}
+      {!isEmail && !isHandle && <HostingIntelligenceCard result={result} onPivot={onPivot} />}
       {!isIp && !isEmail && !isHandle && <SubdomainExplorer result={result} onPivot={onPivot} />}
       <IpThreatIntelCard result={result} onPivot={onPivot} />
       <WebOsintCard result={result} />

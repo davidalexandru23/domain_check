@@ -134,20 +134,67 @@ const parseSitemap = (text?: string): WebOsintProfile["sitemap"] => {
   };
 };
 
+const parseHumansTxt = (text?: string): WebOsintProfile["humansTxt"] => {
+  if (!text || text.trim().startsWith("<!DOCTYPE") || text.trim().startsWith("<html")) {
+    return { found: false, credits: [] };
+  }
+  const credits: string[] = [];
+  for (const line of text.split("\n")) {
+    const t = line.trim();
+    if (!t || t.startsWith("/*")) continue;
+    if (/^(team|developer|agency|design|site|twitter|contact|from|author|company|studio|webmaster)\s*:/i.test(t)) {
+      credits.push(t.slice(0, 100));
+    }
+  }
+  const found = credits.length > 0 || (text.length > 15 && text.length < 4000 && /team|site|developer|thanks/i.test(text));
+  return {
+    found,
+    snippet: found ? text.trim().slice(0, 280) : undefined,
+    credits: unique(credits).slice(0, 6)
+  };
+};
+
+const parseAdsTxt = (text?: string): WebOsintProfile["adsTxt"] => {
+  if (!text || text.trim().startsWith("<!DOCTYPE") || text.trim().startsWith("<html")) {
+    return { found: false, publishers: [] };
+  }
+  const publishers: Array<{ network: string; publisherId: string; relation?: string }> = [];
+  const seen = new Set<string>();
+  for (const line of text.split("\n")) {
+    const clean = line.split("#")[0]?.trim();
+    if (!clean || !clean.includes(",")) continue;
+    const parts = clean.split(",").map((p) => p.trim());
+    if (parts.length >= 2 && parts[0].includes(".") && parts[1]) {
+      const key = `${parts[0].toLowerCase()}|${parts[1]}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        publishers.push({
+          network: parts[0].toLowerCase(),
+          publisherId: parts[1],
+          relation: parts[2]?.toUpperCase()
+        });
+      }
+    }
+  }
+  return { found: publishers.length > 0, publishers: publishers.slice(0, 25) };
+};
+
 export const collectWebOsint = async (
   domain: string,
   httpProfiles: HttpProfile[],
   timeoutMs: number
 ): Promise<WebOsintProfile> => {
   const norm = normalizeTarget(domain);
-  const t = Math.min(timeoutMs, 4000);
+  const t = Math.min(timeoutMs, 3500);
   const baseUrl = `https://${norm}`;
 
-  const [wayback, secTxtRaw, robotsRaw, sitemapRaw] = await Promise.all([
+  const [wayback, secTxtRaw, robotsRaw, sitemapRaw, humansRaw, adsRaw] = await Promise.all([
     fetchWaybackSummary(norm, timeoutMs),
     safeFetchText(`${baseUrl}/.well-known/security.txt`, t),
     safeFetchText(`${baseUrl}/robots.txt`, t),
-    safeFetchText(`${baseUrl}/sitemap.xml`, t)
+    safeFetchText(`${baseUrl}/sitemap.xml`, t),
+    safeFetchText(`${baseUrl}/humans.txt`, t),
+    safeFetchText(`${baseUrl}/ads.txt`, t)
   ]);
 
   const thirdParty = {
@@ -165,6 +212,8 @@ export const collectWebOsint = async (
     securityTxt: parseSecurityTxt(secTxtRaw),
     robotsTxt: parseRobotsTxt(robotsRaw),
     sitemap: parseSitemap(sitemapRaw),
+    humansTxt: parseHumansTxt(humansRaw),
+    adsTxt: parseAdsTxt(adsRaw),
     thirdParty
   };
 };

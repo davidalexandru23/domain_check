@@ -162,6 +162,9 @@ export type IpProfile = {
   abuseEmail?: string;
   ripeDescr?: string;
   ripeMaintainer?: string;
+  ripeStatus?: string;
+  ripeOrg?: string;
+  ripeInetnum?: string;
   hostingHints?: string[];
   ipIntel?: IpThreatIntel;
   landlord?: string;
@@ -268,6 +271,14 @@ export type HttpProfile = {
     payments: string[];
     crmChat: string[];
     analytics: string[];
+  };
+  cspDomains?: string[];
+  operatorHints?: {
+    wpTheme?: string;
+    generator?: string;
+    author?: string;
+    poweredBy?: string;
+    footerAgency?: string;
   };
   sensitiveFiles?: string[];
   vhostResponses?: Record<string, number>;
@@ -599,6 +610,15 @@ export type WebOsintProfile = {
     urlCount: number;
     lastModified?: string;
   };
+  humansTxt?: {
+    found: boolean;
+    snippet?: string;
+    credits: string[];
+  };
+  adsTxt?: {
+    found: boolean;
+    publishers: Array<{ network: string; publisherId: string; relation?: string }>;
+  };
   thirdParty: {
     payments: string[];
     crmChat: string[];
@@ -623,6 +643,52 @@ export type SubdomainDetail = {
   sources: string[];
 };
 
+export type HostingIntelligenceProfile = {
+  hostingRelationship:
+    | "Infrastructură In-House / Proprie"
+    | "Reseller / Sub-alocare"
+    | "Furnizor Direct (VPS / Dedicat)"
+    | "Shared Hosting"
+    | "CDN / Proxy Edge"
+    | "Necunoscut";
+  relationshipReason: string;
+  ripeDissection?: {
+    ip: string;
+    inetnum?: string;
+    netname?: string;
+    status?: string;
+    org?: string;
+    maintainer?: string;
+    descr?: string;
+    abuseEmail?: string;
+    asn?: string;
+    asnOrg?: string;
+  };
+  controlPanel?: {
+    name: string;
+    evidence: string[];
+  };
+  physicalServerName?: string;
+  operatorFingerprint: {
+    dnsAdmin?: string;
+    agency?: string;
+    wpTheme?: string;
+    generator?: string;
+    humansCredits: string[];
+    signals: string[];
+  };
+  bgpUpstreams: Array<{ asn: string; name?: string }>;
+  bgpPeers: Array<{ asn: string; name?: string }>;
+  datacenters: string[];
+  ixPresence: string[];
+  connections: {
+    reverseNs: Array<{ nameserver: string; domains: string[] }>;
+    tlsCoDomains: string[];
+    cspDomains: string[];
+    adsPublishers: Array<{ network: string; publisherId: string; relation?: string }>;
+  };
+};
+
 export type ScanResult = {
   targetType?: "domain" | "ip" | "email" | "handle";
   originalTarget?: string;
@@ -631,6 +697,7 @@ export type ScanResult = {
   emailOsint?: EmailOsintProfile;
   webOsint?: WebOsintProfile;
   subdomainDetails?: SubdomainDetail[];
+  hostingIntel?: HostingIntelligenceProfile;
   id?: string;
   targetDomain?: string;
   timestamp?: string;

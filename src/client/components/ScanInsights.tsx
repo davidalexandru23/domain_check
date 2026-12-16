@@ -29,6 +29,12 @@ const getCorrelatableWebIps = (res: ScanResult): Set<string> => {
   return valid;
 };
 
+const PUBLIC_NS_REGEX =
+  /(cloudflare\.com|awsdns-|googledomains\.com|google\.com|azure-dns|domaincontrol\.com|registrar-servers\.com|namecheaphosting|dns-parking\.com|wixdns\.net|squarespacedns|nsone\.net|ultradns|akam\.net|digitalocean\.com|hetzner\.com|ovh\.net|hostinger|wordpress\.com|shopify\.com)/i;
+
+const getCustomNameservers = (res: ScanResult) =>
+  new Set((res.dns.ns ?? []).map((n) => n.toLowerCase().replace(/\.$/, "")).filter((n) => n && !PUBLIC_NS_REGEX.test(n)));
+
 export function CrossScanBanner({
   currentJob,
   history,
@@ -48,6 +54,13 @@ export function CrossScanBanner({
     res.identityProfile?.probableEntity.contactEmail && !FREE_WEBMAIL_REGEX.test(res.identityProfile.probableEntity.contactEmail)
       ? res.identityProfile.probableEntity.contactEmail.toLowerCase()
       : undefined;
+  const currentCustomNs = getCustomNameservers(res);
+  const currentSoaAdmin =
+    res.dns.soaParsed?.rname && !PUBLIC_NS_REGEX.test(res.dns.soaParsed.rname) && !/cloudflare|google|aws|godaddy|namecheap/i.test(res.dns.soaParsed.rname)
+      ? res.dns.soaParsed.rname.toLowerCase()
+      : undefined;
+  const currentAdsIds = new Set((res.hostingIntel?.connections.adsPublishers ?? []).map((p) => p.publisherId));
+  const currentTlsCo = new Set(res.hostingIntel?.connections.tlsCoDomains ?? []);
 
   const matches: Array<{ job: ScanJob; reasons: string[] }> = [];
 
@@ -72,6 +85,22 @@ export function CrossScanBanner({
     const otherEmail = oRes.identityProfile?.probableEntity.contactEmail?.toLowerCase();
     if (currentEmail && otherEmail && otherEmail === currentEmail) {
       reasons.push(`Email contact comun: ${currentEmail}`);
+    }
+
+    const otherCustomNs = getCustomNameservers(oRes);
+    const sharedNs = Array.from(otherCustomNs).find((ns) => currentCustomNs.has(ns));
+    if (sharedNs) reasons.push(`Nameserver custom comun: ${sharedNs}`);
+
+    const otherSoaAdmin = oRes.dns.soaParsed?.rname?.toLowerCase();
+    if (currentSoaAdmin && otherSoaAdmin && otherSoaAdmin === currentSoaAdmin) {
+      reasons.push(`Admin DNS (SOA) comun: ${currentSoaAdmin}`);
+    }
+
+    const sharedAds = (oRes.hostingIntel?.connections.adsPublishers ?? []).find((p) => currentAdsIds.has(p.publisherId));
+    if (sharedAds) reasons.push(`Publisher ID ads.txt comun: ${sharedAds.publisherId}`);
+
+    if (currentTlsCo.has(oRes.domain.domain.toLowerCase())) {
+      reasons.push(`Același certificat SSL (SAN)`);
     }
 
     if (reasons.length > 0) matches.push({ job: other, reasons });

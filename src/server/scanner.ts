@@ -30,6 +30,7 @@ import { collectEmailOsint } from "./modules/emailOsint.js";
 import { collectIpThreatIntel } from "./modules/ipIntel.js";
 import { collectWebOsint } from "./modules/webOsint.js";
 import { collectDetailedSubdomains } from "./modules/subdomains.js";
+import { buildHostingIntelligenceProfile, fetchReverseNsDomains } from "./modules/connections.js";
 import { limitList, unique, parseTargetContext, processInChunks } from "./utils.js";
 
 export type ProgressSink = (progress: Omit<ScanProgress, "scanId" | "at">) => void;
@@ -200,6 +201,18 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
       dnsHistory: []
     });
 
+    const hostingIntel = buildHostingIntelligenceProfile({
+      domain,
+      domainProfile: profile,
+      dns: dnsResult,
+      ips,
+      http,
+      tls,
+      ports,
+      subdomains: [],
+      reverseNs: []
+    });
+
     const mainIp = ips[0];
     const narrativeVerdict: NarrativeVerdict = {
       summary: `Adresă IP ${domain} (${mainIp?.asn.org ?? "ASN necunoscut"})`,
@@ -229,6 +242,7 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
       mxInfrastructure: { domain, mxRecords: [], ips: [], providers: [], isolatedFromWebOrigin: true, candidates: [] },
       narrativeVerdict,
       identityProfile,
+      hostingIntel,
       warnings: supplyChain.infrastructure.warnings,
       risks: [],
       targetType,
@@ -399,7 +413,7 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
 
   const rootIsBehindCdn = ips.some((ip) => (dnsResult.a.includes(ip.ip) || dnsResult.aaaa.includes(ip.ip)) && isAnycastCdnIp(ip));
 
-  const [supplyChain, webOsintRes, intelResults, subRes] = await Promise.all([
+  const [supplyChain, webOsintRes, intelResults, subRes, reverseNsRes] = await Promise.all([
     buildInfrastructureSupplyChain(profile.registrantOrg, dnsResult, ips, http, options.infrastructureTrace, options.timeoutMs),
     !isEmail ? collectWebOsint(domain, http, options.timeoutMs) : Promise.resolve(undefined),
     Promise.all(
@@ -418,6 +432,7 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
           timeoutMs: options.timeoutMs
         })
       : Promise.resolve(undefined),
+    !isEmail ? fetchReverseNsDomains(dnsResult.ns, domain, options.timeoutMs) : Promise.resolve([]),
     reverseIpPromise
   ]);
   ips = supplyChain.ips;
@@ -575,6 +590,20 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
     dnsHistory: historyEntries
   });
 
+  const hostingIntel = buildHostingIntelligenceProfile({
+    domain,
+    domainProfile: profile,
+    dns: dnsResult,
+    ips,
+    http,
+    tls,
+    ports,
+    subdomainDetails,
+    subdomains,
+    webOsint: webOsintRes,
+    reverseNs: reverseNsRes
+  });
+
   const narrativeVerdict: NarrativeVerdict = isEmail
     ? {
         summary: mxInfrastructure.providers.length
@@ -617,6 +646,7 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
     mxInfrastructure,
     narrativeVerdict,
     identityProfile,
+    hostingIntel,
     emailOsint: emailOsintRes,
     webOsint: webOsintRes,
     subdomainDetails,

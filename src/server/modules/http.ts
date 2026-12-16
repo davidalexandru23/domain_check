@@ -205,6 +205,36 @@ const extractThirdPartyServices = (html: string): NonNullable<HttpProfile["third
   };
 };
 
+const extractCspDomains = (headers: Record<string, string>): string[] => {
+  const csp = headers["content-security-policy"] || headers["content-security-policy-report-only"];
+  if (!csp) return [];
+  const domains: string[] = [];
+  const matches = csp.matchAll(/(?:https?:\/\/|\*\.)?([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)/gi);
+  for (const m of matches) {
+    const d = m[1].toLowerCase().replace(/^\*\./, "");
+    if (d.includes(".") && !/^(self|none|unsafe-inline|unsafe-eval|strict-dynamic|data|blob|ws|wss)$/i.test(d)) {
+      domains.push(d);
+    }
+  }
+  return unique(domains).slice(0, 40);
+};
+
+const extractOperatorHints = (headers: Record<string, string>, html: string, footerAgency?: string): HttpProfile["operatorHints"] | undefined => {
+  const wpThemeMatch = html.match(/\/wp-content\/themes\/([a-z0-9_-]+)\//i);
+  const generatorMatch = html.match(/<meta[^>]+name=["']generator["'][^>]+content=["']([^"']+)["']/i)
+    || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']generator["']/i);
+  const authorMatch = html.match(/<meta[^>]+name=["']author["'][^>]+content=["']([^"']+)["']/i)
+    || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']author["']/i);
+
+  const wpTheme = wpThemeMatch?.[1];
+  const generator = generatorMatch?.[1]?.trim() || headers["x-generator"];
+  const author = authorMatch?.[1]?.trim();
+  const poweredBy = headers["x-powered-by"];
+
+  if (!wpTheme && !generator && !author && !poweredBy && !footerAgency) return undefined;
+  return { wpTheme, generator, author, poweredBy, footerAgency };
+};
+
 const extractAssetCdns = (html: string): string[] => {
   const cdns: string[] = [];
   if (/amazonaws\.com\/|s3[.-][a-z0-9-]+\.amazonaws\.com/i.test(html)) cdns.push("AWS S3");
@@ -293,6 +323,7 @@ const fetchSingleScheme = async (host: string, scheme: "https" | "http", options
     const headers = headerObject(res.headers);
     const title = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim();
 
+    const entityHints = extractEntityHints(html);
     const profile: HttpProfile = {
       url,
       status: res.status,
@@ -303,10 +334,12 @@ const fetchSingleScheme = async (host: string, scheme: "https" | "http", options
       technologies: detectTech(headers, html, options.wappalyzer),
       edgePop: decodeEdgePop(headers),
       hostingHints: detectHostingHints(headers),
-      entityHints: extractEntityHints(html),
+      entityHints,
       trackingIds: extractTrackingIds(html),
       assetCdns: extractAssetCdns(html),
-      thirdPartyServices: extractThirdPartyServices(html)
+      thirdPartyServices: extractThirdPartyServices(html),
+      cspDomains: extractCspDomains(headers),
+      operatorHints: extractOperatorHints(headers, html, entityHints?.agency)
     };
 
     if (options.dirbust) {

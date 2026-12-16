@@ -132,6 +132,9 @@ export const getIpProfile = async (
   let announcedPrefix: string | undefined;
   let ripeDescr: string | undefined;
   let ripeMaintainer: string | undefined;
+  let ripeStatus: string | undefined;
+  let ripeOrg: string | undefined;
+  let ripeInetnum: string | undefined;
   let abuseEmail: string | undefined;
 
   const shortTimeout = Math.min(timeoutMs, 8000);
@@ -167,7 +170,7 @@ export const getIpProfile = async (
 
   ptr = ptrRes;
 
-  // Parse RIPEstat WHOIS (rich descr, netname, mnt-by for European/RO allocations)
+  // Parse RIPEstat WHOIS (rich inetnum, status, descr, netname, org, mnt-by for European/RO allocations)
   if (ripeWhoisRes?.data?.records?.length) {
     const descrs: string[] = [];
     for (const record of ripeWhoisRes.data.records) {
@@ -177,6 +180,9 @@ export const getIpProfile = async (
         if (!k || !v) continue;
         if (k === "descr" && descrs.length < 3) descrs.push(v);
         if (k === "mnt-by" && !ripeMaintainer) ripeMaintainer = v;
+        if ((k === "inetnum" || k === "inet6num" || k === "netrange") && !ripeInetnum) ripeInetnum = v;
+        if (k === "status" && !ripeStatus) ripeStatus = v;
+        if ((k === "org-name" || k === "orgname") && !ripeOrg) ripeOrg = v;
         if (k === "netname" && !networkName) networkName = v;
         if (k === "org-name" && !rirAllocationOwner) rirAllocationOwner = v;
       }
@@ -234,6 +240,9 @@ export const getIpProfile = async (
     abuseEmail,
     ripeDescr,
     ripeMaintainer,
+    ripeStatus,
+    ripeOrg,
+    ripeInetnum,
     hostingHints,
     landlord: asn.org,
     rirAllocationOwner,

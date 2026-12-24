@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import type { ActiveOptions, ScanJob, ScanMode, ScanResult } from "../shared/types";
 import { Documentation } from "./Documentation";
-import { Topology3D } from "./components/Topology3D";
+import { EntityGraph } from "./components/EntityGraph";
 import { SubdomainExplorer } from "./components/SubdomainExplorer";
 import { HostingIntelligenceCard } from "./components/HostingIntelligenceCard";
 import { EmailOsintCard, IpDeepProfileCard, IpThreatIntelCard, WebOsintCard } from "./components/OsintCards";
@@ -1465,11 +1465,11 @@ function Results({
       {/* 0b. Parallel Executive Conclusions: Web Domain | Email (MX) */}
       {!isIp && !isHandle && !isPhone && <WebMxConclusions result={result} onPivot={onPivot} />}
 
-      {/* 1. Primary Identity, Deep IP Profile & 3D Topology */}
+      {/* 1. Primary Identity, Deep IP Profile & 2D Correlation Diagram */}
       {isIp && <IpDeepProfileCard result={result} onPivot={onPivot} />}
       {!isHandle && !isPhone && <IdentityProfileCard result={result} onPivot={onPivot} />}
       <EmailOsintCard result={result} onPivot={onPivot} />
-      {!isPhone && <Topology3D result={result} onPivot={onPivot} />}
+      {!isPhone && <EntityGraph result={result} onPivot={onPivot} />}
       {!isHandle && !isPhone && <ScanSummary result={result} />}
 
       {/* 2. For Email scans, put Email Infrastructure & Security front and center */}

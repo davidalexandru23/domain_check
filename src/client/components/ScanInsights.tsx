@@ -208,7 +208,24 @@ export function exportMarkdownReport(result: ScanResult) {
     ""
   ];
 
+  if (result.phoneOsint) {
+    const po = result.phoneOsint;
+    lines.push("## OSINT Tehnic Telefon & VoIP");
+    lines.push(`- **Rezumat:** ${po.summary.headline}`);
+    lines.push(`- **Tip linie:** ${po.summary.lineType} (VoIP: ${po.summary.voipConfidence})`);
+    lines.push(`- **Furnizor:** ${po.summary.currentProvider}`);
+    if (po.summary.originalAllocator) lines.push(`- **Alocator inițial:** ${po.summary.originalAllocator}`);
+    if (po.summary.primaryInfrastructure) lines.push(`- **Infrastructură IP/ASN:** ${po.summary.primaryInfrastructure}`);
+    for (const h of po.summary.highlights) lines.push(`- ${h}`);
+    lines.push("");
+  }
+
   if (id) {
+    lines.push("## Concluzie Domeniu Web & Infrastructură MX");
+    lines.push(`- **Web — Hosting:** ${id.hosting.provider || "Nedeterminat"} (${id.hosting.serverType})${id.hosting.originIp ? ` · IP: ${id.hosting.originIp}` : ""}`);
+    lines.push(`- **Web — Locație:** ${id.location.physicalLocation || (id.location.edgeLocation ? `Edge CDN: ${id.location.edgeProvider} — ${id.location.edgeLocation}` : "Nedeterminată")}`);
+    lines.push(`- **MX — Furnizor Email:** ${id.stack.mailProvider || result.mxInfrastructure?.providers?.[0] || "Nedeterminat"} (${result.mxInfrastructure?.isolatedFromWebOrigin ? "Izolat de Web" : "Co-localizat / N/A"})`);
+    lines.push("");
     lines.push("## Profil Infrastructură & Identitate");
     lines.push(`- **Client / Entitate:** ${id.probableEntity.name || "Nedeterminat"}${id.probableEntity.taxId ? ` (CUI: ${id.probableEntity.taxId})` : ""}`);
     lines.push(`- **Furnizor Hosting:** ${id.hosting.provider || "Nedeterminat"} (${id.hosting.serverType})`);

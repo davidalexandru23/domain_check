@@ -31,7 +31,7 @@ export type ActiveOptions = {
 };
 
 export type ScanRequest = {
-  targetType?: "domain" | "ip" | "email" | "handle";
+  targetType?: "domain" | "ip" | "email" | "handle" | "phone";
   target: string;
   mode: ScanMode;
   options?: Partial<ActiveOptions>;
@@ -689,12 +689,181 @@ export type HostingIntelligenceProfile = {
   };
 };
 
+export type PhoneLineTypeCategory =
+  | "mobile"
+  | "fixed_line"
+  | "fixed_voip"
+  | "non_fixed_voip"
+  | "voip"
+  | "toll_free"
+  | "premium_rate"
+  | "shared_cost"
+  | "uan"
+  | "pager"
+  | "unknown";
+
+export type PhoneInfraCategory =
+  | "telecom_isp"
+  | "cpaas_voip"
+  | "cloud_hyperscaler"
+  | "hosting_datacenter"
+  | "enterprise_other"
+  | "unknown";
+
+export type PhoneOsintProfile = {
+  query: string;
+  queriedAt: string;
+  durationMs: number;
+  cached: boolean;
+  parsed: {
+    raw: string;
+    normalized: string;
+    kind: "phone" | "sip_uri";
+    e164?: string;
+    nationalFormat?: string;
+    internationalFormat?: string;
+    countryCode?: string;
+    countryCallingCode?: string;
+    nationalNumber?: string;
+    isValid?: boolean;
+    isPossible?: boolean;
+    libLineType?: PhoneLineTypeCategory;
+    sipUser?: string;
+    sipDomain?: string;
+    sipPort?: number;
+    sipTransport?: string;
+  };
+  summary: {
+    headline: string;
+    lineType: PhoneLineTypeCategory;
+    isVoipSuspected: boolean;
+    voipConfidence: "confirmed" | "high" | "medium" | "low" | "none";
+    currentProvider: string;
+    originalAllocator?: string;
+    isPorted?: boolean | null;
+    mcc?: string;
+    mnc?: string;
+    primaryInfrastructure?: string;
+    infraCategory: PhoneInfraCategory;
+    detectedVendors: string[];
+    highlights: string[];
+  };
+  ancom?: {
+    matched: boolean;
+    prefix: string;
+    category: string;
+    region?: string;
+    originalOperator: string;
+    operatorDomain?: string;
+    isNomadicVoip: boolean;
+    voipLikelihood: "low" | "medium" | "high";
+    portabilityNote: string;
+    notes: string;
+  };
+  dnsInfra: {
+    enumDomain?: string;
+    enumRecords: Array<{
+      order: number;
+      preference: number;
+      flags: string;
+      service: string;
+      regexp: string;
+      replacement: string;
+      extractedUri?: string;
+    }>;
+    inspectedDomain?: string;
+    domainSource?: "sip_uri" | "enum_naptr" | "operator_reference";
+    domainRegistration?: {
+      domain: string;
+      registrar?: string;
+      status?: string[];
+      nameservers?: string[];
+      createdAt?: string;
+      updatedAt?: string;
+    };
+    srvRecords: Array<{
+      service: string;
+      protocol: string;
+      host: string;
+      port: number;
+      priority: number;
+      weight: number;
+    }>;
+    naptrRecords: Array<{
+      order: number;
+      preference: number;
+      flags: string;
+      service: string;
+      regexp: string;
+      replacement: string;
+      extractedUri?: string;
+    }>;
+    ucaasTxtHints: string[];
+    hosts: Array<{
+      ip: string;
+      version: 4 | 6;
+      sourceHost?: string;
+      ptr: string[];
+      asn?: string;
+      asnHolder?: string;
+      bgpPrefix?: string;
+      country?: string;
+      rdapNetName?: string;
+      rdapOrg?: string;
+      rdapHandle?: string;
+      rdapAbuseEmail?: string;
+      infraCategory: PhoneInfraCategory;
+      matchedVendor?: string;
+    }>;
+    tlsProbes: Array<{
+      host: string;
+      port: number;
+      subjectCn?: string;
+      issuer?: string;
+      san: string[];
+      validFrom?: string;
+      validTo?: string;
+      protocol?: string;
+    }>;
+    warnings: string[];
+  };
+  liveProviders: Array<{
+    provider: "telnyx" | "twilio" | "ipqs" | "portabilitate_ro";
+    enabled: boolean;
+    ok: boolean;
+    latencyMs: number;
+    error?: string;
+    carrierName?: string;
+    originalCarrier?: string;
+    lineType?: PhoneLineTypeCategory;
+    isVoip?: boolean;
+    isPorted?: boolean;
+    portedDate?: string;
+    mcc?: string;
+    mnc?: string;
+    riskScore?: number;
+    prepaid?: boolean;
+    active?: boolean;
+    country?: string;
+  }>;
+  providerStatuses: Array<{
+    id: string;
+    name: string;
+    tier: "free" | "optional_api";
+    enabled: boolean;
+    description: string;
+  }>;
+  sourcesUsed: string[];
+  warnings: string[];
+};
+
 export type ScanResult = {
-  targetType?: "domain" | "ip" | "email" | "handle";
+  targetType?: "domain" | "ip" | "email" | "handle" | "phone";
   originalTarget?: string;
   dnsHistory?: DnsHistoryEntry[];
   identityProfile?: SiteIdentityProfile;
   emailOsint?: EmailOsintProfile;
+  phoneOsint?: PhoneOsintProfile;
   webOsint?: WebOsintProfile;
   subdomainDetails?: SubdomainDetail[];
   hostingIntel?: HostingIntelligenceProfile;

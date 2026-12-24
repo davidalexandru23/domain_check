@@ -29,6 +29,8 @@ import { SubdomainExplorer } from "./components/SubdomainExplorer";
 import { HostingIntelligenceCard } from "./components/HostingIntelligenceCard";
 import { EmailOsintCard, IpThreatIntelCard, WebOsintCard } from "./components/OsintCards";
 import { CrossScanBanner, ReportActionsBar } from "./components/ScanInsights";
+import { WebMxConclusions } from "./components/WebMxConclusions";
+import { PhoneOsintCard } from "./components/PhoneOsintCard";
 import "./styles.css";
 
 const api = {
@@ -1449,6 +1451,7 @@ function Results({
   const isIp = result.targetType === "ip";
   const isEmail = result.targetType === "email";
   const isHandle = result.targetType === "handle";
+  const isPhone = result.targetType === "phone";
 
   return (
     <div className="mt-6 space-y-6">
@@ -1456,35 +1459,41 @@ function Results({
       <TargetContextBanner result={result} />
       <CrossScanBanner currentJob={job} history={history} onSelectJob={onSelectJob} />
 
+      {/* 0. Direct Phone / VoIP Technical OSINT */}
+      {isPhone && <PhoneOsintCard result={result} onPivot={onPivot} />}
+
+      {/* 0b. Parallel Executive Conclusions: Web Domain | Email (MX) */}
+      {!isIp && !isHandle && !isPhone && <WebMxConclusions result={result} onPivot={onPivot} />}
+
       {/* 1. Primary Identity & 3D Topology */}
-      {!isHandle && <IdentityProfileCard result={result} onPivot={onPivot} />}
+      {!isHandle && !isPhone && <IdentityProfileCard result={result} onPivot={onPivot} />}
       <EmailOsintCard result={result} onPivot={onPivot} />
-      <Topology3D result={result} onPivot={onPivot} />
-      {!isHandle && <ScanSummary result={result} />}
+      {!isPhone && <Topology3D result={result} onPivot={onPivot} />}
+      {!isHandle && !isPhone && <ScanSummary result={result} />}
 
       {/* 2. For Email scans, put Email Infrastructure & Security front and center */}
       {isEmail && <EmailInfrastructureSection result={result} onPivot={onPivot} title="Infrastructură & Securitate Email" />}
 
       {/* 3. Domain / Web / IP Hosting Dissection, Connections & Deep Subdomains */}
-      {!isEmail && !isHandle && <HostingIntelligenceCard result={result} onPivot={onPivot} />}
-      {!isIp && !isEmail && !isHandle && <SubdomainExplorer result={result} onPivot={onPivot} />}
-      <IpThreatIntelCard result={result} onPivot={onPivot} />
-      <WebOsintCard result={result} />
-      <ReverseIpCard result={result} onPivot={onPivot} />
-      {!isIp && !isEmail && !isHandle && <AttributionSummary result={result} />}
-      {!isEmail && !isHandle && <InfrastructureChain result={result} />}
-      {!isIp && !isEmail && !isHandle && <OriginCandidates result={result} />}
-      {!isIp && !isEmail && !isHandle && <ConclusionDetails result={result} />}
+      {!isEmail && !isHandle && !isPhone && <HostingIntelligenceCard result={result} onPivot={onPivot} />}
+      {!isIp && !isEmail && !isHandle && !isPhone && <SubdomainExplorer result={result} onPivot={onPivot} />}
+      {!isPhone && <IpThreatIntelCard result={result} onPivot={onPivot} />}
+      {!isPhone && <WebOsintCard result={result} />}
+      {!isPhone && <ReverseIpCard result={result} onPivot={onPivot} />}
+      {!isIp && !isEmail && !isHandle && !isPhone && <AttributionSummary result={result} />}
+      {!isEmail && !isHandle && !isPhone && <InfrastructureChain result={result} />}
+      {!isIp && !isEmail && !isHandle && !isPhone && <OriginCandidates result={result} />}
+      {!isIp && !isEmail && !isHandle && !isPhone && <ConclusionDetails result={result} />}
 
       {/* 4. For Domain scans, show Email service in its own clearly delimited section */}
-      {!isIp && !isEmail && !isHandle && (
+      {!isIp && !isEmail && !isHandle && !isPhone && (
         <EmailInfrastructureSection result={result} onPivot={onPivot} title="Serviciu Email & Securitate (MX / SPF / DMARC / DKIM)" />
       )}
 
       {/* 5. Evidence, DNS History & Raw Data */}
-      {!isHandle && <EvidenceMatrix result={result} />}
-      {!isIp && !isHandle && <DnsHistory result={result} />}
-      {!isHandle && <RawEvidence result={result} onPivot={onPivot} />}
+      {!isHandle && !isPhone && <EvidenceMatrix result={result} />}
+      {!isIp && !isHandle && !isPhone && <DnsHistory result={result} />}
+      {!isHandle && !isPhone && <RawEvidence result={result} onPivot={onPivot} />}
       <RawJsonOutput result={result} />
     </div>
   );
@@ -1716,7 +1725,7 @@ function App() {
               className="card print:hidden"
             >
               <label className="text-xs uppercase tracking-wide text-muted font-semibold">
-                Țintă analiză (domeniu, IP, email sau @handle)
+                Țintă analiză (domeniu, IP, email, @handle sau telefon / VoIP)
               </label>
               <div className="mt-2 flex flex-col sm:flex-row gap-3">
                 <input
@@ -1729,7 +1738,7 @@ function App() {
                       start();
                     }
                   }}
-                  placeholder="ex: interportgaz.ro, 1.1.1.1, contact@domeniu.ro sau @username"
+                  placeholder="ex: interportgaz.ro, 1.1.1.1, contact@domeniu.ro, @username, 0374123456 sau sip:user@sip2sip.info"
                 />
                 <button type="submit" className="btn shrink-0" disabled={loading || !target.trim()}>
                   <Play size={16} />

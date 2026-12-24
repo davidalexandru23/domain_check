@@ -27,6 +27,7 @@ import { grabBanners, runDiscreteNmap, runTraceroute } from "./modules/active.js
 import { buildInfrastructureSupplyChain } from "./modules/infrastructure.js";
 import { buildSiteIdentityProfile, isAnycastCdnIp } from "./modules/providers.js";
 import { collectEmailOsint } from "./modules/emailOsint.js";
+import { collectPhoneOsint } from "./modules/phoneOsint.js";
 import { collectIpThreatIntel } from "./modules/ipIntel.js";
 import { collectWebOsint } from "./modules/webOsint.js";
 import { collectDetailedSubdomains } from "./modules/subdomains.js";
@@ -116,6 +117,47 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
     set.add(source);
     candidateSources.set(ip, set);
   };
+
+  // =========================================================================
+  // PATH P: DIRECT PHONE / VOIP / SIP TECHNICAL OSINT (Fast ~0.5-2s)
+  // =========================================================================
+  if (targetType === "phone") {
+    emit({ status: "running", stage: "phone", message: `Analiză OSINT Telefon / VoIP (${original}): PNN ANCOM, ENUM, SIP DNS, RIPEstat ASN & RDAP...`, percent: 35 });
+    const phoneOsint = await collectPhoneOsint(original, "RO");
+
+    const narrativeVerdict: NarrativeVerdict = {
+      summary: phoneOsint.summary.headline,
+      classification: phoneOsint.summary.isVoipSuspected ? "voip-osint" : "phone-osint",
+      confidenceScore: phoneOsint.summary.voipConfidence === "confirmed" ? 95 : phoneOsint.summary.voipConfidence === "high" ? 80 : 65,
+      explanation: phoneOsint.summary.highlights.join(" "),
+      keyEvidence: phoneOsint.summary.highlights
+    };
+
+    emit({ status: "done", stage: "done", message: "Scanare finalizată", percent: 100 });
+    return {
+      domain: { ...profile, domain: phoneOsint.parsed.normalized },
+      ownership: [],
+      dns: dnsResult,
+      ips: [],
+      network: [],
+      ports: [],
+      banners: [],
+      tls: [],
+      http: [],
+      subdomains: [],
+      infrastructure: { roleProviders: [], ipChains: [], verdict: "Unknown, insufficient public evidence", confidence: "low", evidence: [], warnings: [] },
+      origins: [],
+      candidates: [],
+      mxInfrastructure: { domain: phoneOsint.parsed.normalized, mxRecords: [], ips: [], providers: [], isolatedFromWebOrigin: true, candidates: [] },
+      narrativeVerdict,
+      phoneOsint,
+      warnings: phoneOsint.warnings,
+      risks: [],
+      targetType: "phone",
+      originalTarget: original,
+      dnsHistory: []
+    } as unknown as ScanResult;
+  }
 
   // =========================================================================
   // PATH 0: DIRECT HANDLE OSINT (Fast ~1-3s)

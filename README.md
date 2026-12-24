@@ -12,6 +12,8 @@ The primary goal of this tool is to provide a unified mapping of a target domain
 - **Active Probing**: Scans for open ports using lightweight Nmap profiles, fingerprints HTTP services, and validates TLS certificates for Subject Alternative Names (SANs).
 - **Wappalyzer Web Tech**: Uses a robust fingerprinting engine to identify CMSs, JS frameworks, web servers, and operating systems from response headers and HTML structure.
 - **Concurrent Execution**: Backend operations are highly optimized for speed using `Promise.all` patterns, running network requests, IP resolutions, and passive intelligence gathering concurrently.
+- **Parallel Executive Conclusions (Web | MX)**: For both plain domain scans (`example.com`) and email scans (`user@example.com`), the top of the report displays two side-by-side summary panels (`src/client/components/WebMxConclusions.tsx`) with clear verdicts on Web hosting/CDN/origin vs. MX email provider/isolation/SPF-DMARC-DKIM security, followed by all detailed technical sections.
+- **Phone & VoIP Technical OSINT**: Directly from the same unified search bar (`ȚINTĂ ANALIZĂ`), accepts phone numbers (RO local `07xx`/`031x`/`037x` or international E.164) and SIP URIs (`sip:user@domain`). Runs 100% free layers (`libphonenumber-js/max`, local ANCOM PNN Romania numbering blocks & nomadic `037x` VoIP detection, ENUM `e164.arpa`, SIP `SRV`/`NAPTR`/`TXT`, RIPEstat IP→ASN/BGP, RDAP, Reverse DNS, and passive TLS SIP probe on port `5061`) plus optional `.env` live carrier/portability APIs (`TELNYX_API_KEY`, `TWILIO_ACCOUNT_SID`/`TWILIO_AUTH_TOKEN`, `IPQS_API_KEY`, `PORTABILITATE_RO_API_KEY`) via `src/server/modules/phoneOsint.ts` and `src/client/components/PhoneOsintCard.tsx`.
 
 ## Architecture & Data Flow
 

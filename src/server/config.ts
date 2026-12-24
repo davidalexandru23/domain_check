@@ -37,5 +37,17 @@ export const serverConfig = {
     rateLimit: intEnv("SCAN_DEFAULT_RATE_LIMIT_MS", 0),
     timeoutMs: intEnv("SCAN_DEFAULT_TIMEOUT_MS", 15000)
   } satisfies ActiveOptions,
-  activeEnabled: boolEnv("ENABLE_ACTIVE_SCAN", true)
+  activeEnabled: boolEnv("ENABLE_ACTIVE_SCAN", true),
+  phoneOsint: {
+    cacheTtlSeconds: intEnv("OSINT_CACHE_TTL_SECONDS", 3600),
+    dnsTimeoutMs: intEnv("OSINT_DNS_TIMEOUT_MS", 4000),
+    tlsTimeoutMs: intEnv("OSINT_TLS_TIMEOUT_MS", 3500),
+    apiTimeoutMs: intEnv("OSINT_API_TIMEOUT_MS", 6000),
+    telnyxApiKey: (process.env.TELNYX_API_KEY ?? "").trim(),
+    twilioAccountSid: (process.env.TWILIO_ACCOUNT_SID ?? "").trim(),
+    twilioAuthToken: (process.env.TWILIO_AUTH_TOKEN ?? "").trim(),
+    ipqsApiKey: (process.env.IPQS_API_KEY ?? "").trim(),
+    portabilitateRoApiKey: (process.env.PORTABILITATE_RO_API_KEY ?? "").trim(),
+    portabilitateRoUrl: (process.env.PORTABILITATE_RO_URL ?? "https://www.portabilitate.info/api/v1/lookup").trim()
+  }
 };

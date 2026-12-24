@@ -7,13 +7,28 @@ export const nowIso = () => new Date().toISOString();
 
 export const id = () => crypto.randomUUID();
 
+const PHONE_CANDIDATE_REGEX = /^(?:tel:)?\+?[0-9][0-9\s().-]{6,22}$/i;
+
+export const isPhoneLikeInput = (raw: string): boolean => {
+  const t = raw.trim();
+  if (/^sips?:/i.test(t)) return true;
+  if (net.isIP(t) !== 0) return false;
+  if (!PHONE_CANDIDATE_REGEX.test(t)) return false;
+  const digits = t.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15;
+};
+
 export const normalizeTarget = (target: string) => {
-  const trimmed = target.trim().toLowerCase();
-  const withoutScheme = trimmed.replace(/^https?:\/\//, "");
+  const trimmed = target.trim();
+  if (isPhoneLikeInput(trimmed)) {
+    return /^sips?:/i.test(trimmed) ? trimmed.toLowerCase() : trimmed;
+  }
+  const lower = trimmed.toLowerCase();
+  const withoutScheme = lower.replace(/^https?:\/\//, "");
   return withoutScheme.split("/")[0].replace(/:\d+$/, "");
 };
 
-export type TargetContext = { type: "domain" | "ip" | "email" | "handle"; normalized: string; original: string; handle?: string };
+export type TargetContext = { type: "domain" | "ip" | "email" | "handle" | "phone"; normalized: string; original: string; handle?: string };
 
 export const parseTargetContext = (target: string): TargetContext => {
   const original = target.trim();
@@ -25,6 +40,11 @@ export const parseTargetContext = (target: string): TargetContext => {
     return { type: "handle", normalized: handle, original, handle };
   }
 
+  // Direct SIP / SIPS URI
+  if (/^sips?:/i.test(original)) {
+    return { type: "phone", normalized: trimmedLower, original };
+  }
+
   const normalized = trimmedLower.replace(/^https?:\/\//, "").split("/")[0].replace(/:\d+$/, "");
 
   if (normalized.includes("@")) {
@@ -34,6 +54,11 @@ export const parseTargetContext = (target: string): TargetContext => {
 
   if (net.isIP(normalized) !== 0) {
     return { type: "ip", normalized, original };
+  }
+
+  // Phone number (RO local 07xx/031x/037x or international +40/+1/0040...)
+  if (isPhoneLikeInput(original)) {
+    return { type: "phone", normalized: original, original };
   }
 
   // Plain handle without dots (e.g. "torvalds")

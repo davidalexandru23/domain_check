@@ -5,7 +5,14 @@ export function Documentation({ onClose }: { onClose: () => void }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems = [
-    { id: "intro", label: "1. Introducere" },
+    { id: "ghid-cautari", label: "★ Ghid: Tipuri de Căutări & UX" },
+    { id: "ghid-hosting", label: "★ Ghid: Hosting, RIPE & Legături" },
+    { id: "ghid-ip", label: "★ Ghid: Analiză IP & Threat Intel" },
+    { id: "ghid-subdomenii", label: "★ Ghid: Subdomenii & Istoric DNS" },
+    { id: "ghid-email", label: "★ Ghid: Email & Handle OSINT" },
+    { id: "ghid-corelare", label: "★ Ghid: Graf 2D, Diff & Export" },
+    { id: "ghid-env", label: "★ Configurare .env & Chei API" },
+    { id: "intro", label: "1. Introducere Engine" },
     { id: "ce-determina", label: "2. Ce determină sistemul" },
     { id: "flux", label: "3. Fluxul scanării" },
     { id: "web-vs-email", label: "4. Web vs Email" },
@@ -61,9 +68,9 @@ export function Documentation({ onClose }: { onClose: () => void }) {
       <div className="sticky top-0 z-50 bg-panel border-b border-line px-4 py-3 flex justify-between items-center shadow-lg">
         <div>
           <h1 className="text-lg md:text-xl font-bold flex items-center gap-2 text-ink">
-            <BookOpen className="text-cyanx shrink-0" /> DOCUMENTAȚIE: Evidence Correlation Engine
+            <BookOpen className="text-cyanx shrink-0" /> Documentație Domain ASM
           </h1>
-          <p className="text-xs text-muted hidden md:block mt-0.5">Ghid tehnic pentru utilizarea și interpretarea rezultatelor de atribuire a infrastructurii unui domeniu.</p>
+          <p className="text-xs text-muted hidden md:block mt-0.5">Ghid complet al funcțiilor OSINT, interpretarea rezultatelor de infrastructură și configurarea cheilor opționale (.env).</p>
         </div>
         <div className="flex items-center gap-4">
           <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="lg:hidden text-muted hover:text-ink">
@@ -96,6 +103,275 @@ export function Documentation({ onClose }: { onClose: () => void }) {
         {/* Content */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-8 scroll-smooth">
           <div className="max-w-4xl mx-auto space-y-6 pb-20">
+
+            {/* GHID 1: TIPURI DE CAUTARI & UX */}
+            <div id="ghid-cautari" className="scroll-mt-20">
+              <details className="group bg-panel2 rounded-lg border border-cyanx/40" open>
+                <summary className="font-bold text-lg p-4 cursor-pointer hover:bg-panel3 transition-colors flex items-center justify-between select-none">
+                  <span className="flex items-center gap-2 text-cyanx"><Radar size={18} /> Ghid Rapid: Tipuri de Căutări & Navigare</span>
+                  <span className="text-muted group-open:rotate-180 transition-transform"><ChevronDown size={18}/></span>
+                </summary>
+                <div className="p-4 pt-0 border-t border-line mt-2 text-sm text-muted space-y-3">
+                  <p>Bara principală detectează automat tipul țintei introduse și rulează un pipeline paralel dedicat fiecărui criteriu:</p>
+                  <div className="grid md:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 rounded bg-panel border border-line">
+                      <div className="font-semibold text-cyanx mb-1">Domeniu (ex: interportgaz.ro)</div>
+                      Analiză completă: WHOIS/RDAP, DNS profund (A, AAAA, NS, MX, TXT, SPF, CNAME, SOA), enumerare subdomenii din 6 surse, HTTP/TLS, disecție RIPE, panou hosting, BGP upstreams, Wayback Machine, fișiere standard, istoric DNS/MX/CT și legături conexe.
+                    </div>
+                    <div className="p-3 rounded bg-panel border border-line">
+                      <div className="font-semibold text-cyanx mb-1">Adresă IP (ex: 93.122.250.222, 1.1.1.1)</div>
+                      Profil detaliat IP: clasificare utilizare (Rețea Mobilă APN/CGNAT, ISP Rezidențial, VPN/Proxy, CDN, VPS/Datacenter), consens geolocație din 3 surse (IP-API, ipinfo.io, ipwho.is), anatomie bloc RIPE, FCrDNS, reputație malițioasă din 9 surse, Shodan InternetDB, Reverse IP și Passive DNS istoric.
+                    </div>
+                    <div className="p-3 rounded bg-panel border border-line">
+                      <div className="font-semibold text-cyanx mb-1">Adresă Email (ex: contact@domeniu.ro)</div>
+                      Pipeline rapid orientat pe email: clasificare adresă (Personală / Role-based / Webmail / Disposable), Gravatar, chei publice PGP, breșe XposedOrNot, Handle Discovery, politici SPF/DMARC/DKIM/BIMI/MTA-STS/TLS-RPT, atribuire servere MX și istoric MX.
+                    </div>
+                    <div className="p-3 rounded bg-panel border border-line">
+                      <div className="font-semibold text-cyanx mb-1">Handle (@username) & Telefon (+40...)</div>
+                      <strong>@handle</strong>: căutare paralelă pe 8 platforme publice (GitHub, GitLab, Reddit, Hacker News, Dev.to, Keybase, DockerHub, npm).<br/>
+                      <strong>Telefon</strong>: analiză tehnică telecom/VoIP (operator, prefix, validare, portabilitate opțională).
+                    </div>
+                  </div>
+                  <div className="bg-panel p-3 rounded border border-line text-xs space-y-1">
+                    <div><strong className="text-ink">Scurtături & UX:</strong> Apasă <code className="text-cyanx">Enter</code> în bara de căutare pentru a porni imediat analiza.</div>
+                    <div><strong className="text-ink">Click-to-Pivot:</strong> Orice IP, subdomeniu, server MX, domeniu din Reverse IP / Reverse NS / TLS SAN / CSP sau email este clicabil și pornește direct analiza acelei entități.</div>
+                    <div><strong className="text-ink">Istoric local (IndexedDB):</strong> Textul din istoric este selectabil liber, are butoane de <strong>Copiază</strong>, <strong>Șterge</strong> individual și <strong>Ștergere căutări</strong> (pentru golirea completă și eliberarea memoriei din browser).</div>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            {/* GHID 2: HOSTING, RIPE & LEGATURI CONEXE */}
+            <div id="ghid-hosting" className="scroll-mt-20">
+              <details className="group bg-panel2 rounded-lg border border-line">
+                <summary className="font-bold text-lg p-4 cursor-pointer hover:bg-panel3 transition-colors flex items-center justify-between select-none">
+                  <span className="flex items-center gap-2"><Server className="text-cyanx" size={18} /> Ghid: Disecție Hosting, Operator & Legături Conexe</span>
+                  <span className="text-muted group-open:rotate-180 transition-transform"><ChevronDown size={18}/></span>
+                </summary>
+                <div className="p-4 pt-0 border-t border-line mt-2 text-sm text-muted space-y-3">
+                  <p>Cardul <strong>Disecție Hosting, Operator & Lanț Fizic</strong> separă clar cine deține rețeaua, cine operează serverul și cine administrează site-ul:</p>
+                  <ul className="list-disc pl-5 space-y-1.5 text-xs">
+                    <li><strong className="text-ink">Disecție RIPEstat:</strong> Extrage <code>inetnum</code>, <code>netname</code>, <code>status</code> (ex: <code>ASSIGNED PI</code> vs <code>ASSIGNED PA</code>), <code>mnt-by</code>, <code>org</code> și <code>abuse-mailbox</code> pentru a clasifica automat relația: <strong>Infrastructură In-House / Proprie</strong>, <strong>Reseller / Sub-alocare</strong>, <strong>Furnizor Direct (VPS / Dedicat)</strong>, <strong>Shared Hosting</strong> sau <strong>CDN / Proxy Edge</strong>.</li>
+                    <li><strong className="text-ink">Panou de Administrare & Nume Fizic Server:</strong> Detectează pasiv <code>cPanel / WHM</code>, <code>Plesk</code>, <code>DirectAdmin</code>, <code>HestiaCP</code>, <code>Proxmox VE</code>, <code>Portainer</code> sau <code>Managed PaaS</code> (din porturi InternetDB, subdomenii de serviciu și headere) și extrage numele fizic al serverului din PTR / TLS CN / SOA.</li>
+                    <li><strong className="text-ink">Amprentă Operator / Agenție:</strong> Extrage administratorul DNS (<code>SOA hostmaster</code>), tema WordPress, <code>&lt;meta generator/author&gt;</code>, creditele din footer și <code>/humans.txt</code>.</li>
+                    <li><strong className="text-ink">BGP Upstreams & Datacentere Fizice:</strong> Traduce ASN-urile upstream în nume reale de operatori (ex: Digi, M247, Voxility, Cogent, Lumen) și afișează datacenter-ele și IXP-urile din PeeringDB.</li>
+                    <li><strong className="text-ink">Legături Conexe (cu tab-uri și Click-to-Pivot):</strong>
+                      <ul className="list-circle pl-5 mt-1 space-y-1">
+                        <li><strong>Reverse NS:</strong> Pentru nameservere custom (excluzând Cloudflare/AWS), listează celelalte domenii administrate pe același nameserver.</li>
+                        <li><strong>TLS SAN Co-Hosting:</strong> Alte domenii aflate pe același certificat SSL.</li>
+                        <li><strong>Domenii CSP:</strong> API-uri, portaluri și bucket-uri cloud autorizate în header-ul <code>Content-Security-Policy</code>.</li>
+                        <li><strong>ads.txt Publishers:</strong> ID-uri de publisher și rețele media asociate site-ului.</li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+              </details>
+            </div>
+
+            {/* GHID 3: ANALIZA IP & THREAT INTEL */}
+            <div id="ghid-ip" className="scroll-mt-20">
+              <details className="group bg-panel2 rounded-lg border border-line">
+                <summary className="font-bold text-lg p-4 cursor-pointer hover:bg-panel3 transition-colors flex items-center justify-between select-none">
+                  <span className="flex items-center gap-2"><Shield className="text-cyanx" size={18} /> Ghid: Analiză Profundă IP & Activitate Malițioasă</span>
+                  <span className="text-muted group-open:rotate-180 transition-transform"><ChevronDown size={18}/></span>
+                </summary>
+                <div className="p-4 pt-0 border-t border-line mt-2 text-sm text-muted space-y-3">
+                  <p>La căutarea unui IP (și pe IP-urile principale ale unui domeniu), platforma combină surse de rețea, geolocație și threat intelligence în paralel:</p>
+                  <ul className="list-disc pl-5 space-y-1.5 text-xs">
+                    <li><strong className="text-ink">Clasificare Utilizare IP:</strong> Distinge exact între <strong>Rețea Mobilă (APN / CGNAT / PAT)</strong> (ex: pool-uri mobile Orange/Vodafone/Digi), <strong>ISP Rezidențial / Broadband</strong>, <strong>VPN / Proxy</strong>, <strong>CDN Anycast</strong>, <strong>Shared Hosting</strong> și <strong>Server Datacenter / VPS</strong>.</li>
+                    <li><strong className="text-ink">Consens Geolocație (3 surse):</strong> Compară <code>IP-API</code>, <code>ipinfo.io</code> și <code>ipwho.is</code>, afișând consensul, fusul orar, codul poștal, coordonatele și link direct OpenStreetMap / Google Maps. Pe IP-uri mobile/ISP avertizează că locația indică gateway-ul operatorului.</li>
+                    <li><strong className="text-ink">Anatomie Bloc RIPE & FCrDNS:</strong> Calculează mărimea blocului CIDR (ex: <code>/18</code> = 16.384 IP-uri) și intervalul exact, compară sub-alocarea RIPE cu ruta BGP anunțată și verifică <strong>FCrDNS</strong> (dacă PTR-ul se rezolvă înapoi în același IP).</li>
+                    <li><strong className="text-ink">Detecție Activitate Malițioasă (Verdict 0–100):</strong>
+                      <ul className="list-circle pl-5 mt-1 space-y-1">
+                        <li><strong>5 Threat Feeds în RAM</strong> (refresh la 6h, 0 rate limit): <code>Spamhaus DROP</code> (CIDR), <code>Blocklist.de</code>, <code>CINS Army</code>, <code>EmergingThreats Compromised</code>, <code>Abuse.ch Feodo C2</code>.</li>
+                        <li><strong>API-uri live gratuite:</strong> <code>GreyNoise Community</code> (malicious / scanner noise / RIOT legitim), <code>StopForumSpam</code>, <code>SANS ISC DShield</code>, <code>Shodan InternetDB</code> (porturi pasive, CPE, tag-uri, CVE-uri).</li>
+                        <li><strong>DNSBL & Tor:</strong> 7 liste RBL (Spamhaus ZEN, CBL Abuseat, SpamCop, Barracuda, SORBS, UCEPROTECT, s5h) + <code>Tor Exit Node</code> + <code>RPKI ROA</code>.</li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+              </details>
+            </div>
+
+            {/* GHID 4: SUBDOMENII & ISTORIC DNS */}
+            <div id="ghid-subdomenii" className="scroll-mt-20">
+              <details className="group bg-panel2 rounded-lg border border-line">
+                <summary className="font-bold text-lg p-4 cursor-pointer hover:bg-panel3 transition-colors flex items-center justify-between select-none">
+                  <span className="flex items-center gap-2"><Network className="text-cyanx" size={18} /> Ghid: Explorer Subdomenii & Istoric DNS / MX / CT</span>
+                  <span className="text-muted group-open:rotate-180 transition-transform"><ChevronDown size={18}/></span>
+                </summary>
+                <div className="p-4 pt-0 border-t border-line mt-2 text-sm text-muted space-y-3">
+                  <ul className="list-disc pl-5 space-y-1.5 text-xs">
+                    <li><strong className="text-ink">Enumerare Subdomenii din 6 surse în paralel:</strong> Certificate Transparency (<code>crt.sh</code> + <code>CertSpotter</code>), <code>AlienVault OTX</code>, <code>AnubisDB</code>, <code>HackerTarget</code>, Istoric DNS și dicționar enterprise (~60 subdomenii cheie).</li>
+                    <li><strong className="text-ink">Îmbogățire & Filtrare:</strong> Fiecare subdomeniu este rezolvat pentru <code>A</code> + <code>CNAME</code>, clasificat pe categorie (<code>Web</code>, <code>Email</code>, <code>Admin/Panel</code>, <code>API/Dev</code>, <code>VPN</code>, <code>CDN</code>), sondat HTTP ușor și marcat cu <strong>Non-CDN / Direct</strong> (când nu trece prin Cloudflare/CDN) sau <strong>Dangling CNAME</strong>.</li>
+                    <li><strong className="text-ink">Istoric DNS, MX & Certificate pe mai mulți ani:</strong> Combină și deduplică inteligent <code>DNS Live</code>, <code>Mnemonic</code> (domeniu exact + wildcard), <code>Robtex</code> (rădăcină + <code>mail.</code>, <code>webmail.</code>, <code>cpanel.</code>, <code>ftp.</code>, <code>www.</code>) și <code>crt.sh</code> (deduplicat pe <em>Issuer + SAN + An</em> pentru a păstra întreaga cronologie). Include filtre rapide pe tip și interval istoric.</li>
+                    <li><strong className="text-ink">Arhivă Web & Ecosistem:</strong> <code>Wayback Machine</code> (prima/ultima captură), <code>security.txt</code>, <code>robots.txt</code>, <code>sitemap.xml</code>, plus detecție procesatori de plăți (Netopia, Stripe, PayU, EuPlătesc), Chat/CRM și Analytics/Pixeli.</li>
+                  </ul>
+                </div>
+              </details>
+            </div>
+
+            {/* GHID 5: EMAIL & HANDLE OSINT */}
+            <div id="ghid-email" className="scroll-mt-20">
+              <details className="group bg-panel2 rounded-lg border border-line">
+                <summary className="font-bold text-lg p-4 cursor-pointer hover:bg-panel3 transition-colors flex items-center justify-between select-none">
+                  <span className="flex items-center gap-2"><Mail className="text-cyanx" size={18} /> Ghid: Email & Handle OSINT</span>
+                  <span className="text-muted group-open:rotate-180 transition-transform"><ChevronDown size={18}/></span>
+                </summary>
+                <div className="p-4 pt-0 border-t border-line mt-2 text-sm text-muted space-y-3">
+                  <ul className="list-disc pl-5 space-y-1.5 text-xs">
+                    <li><strong className="text-ink">Clasificare Adresă:</strong> Identifică automat dacă adresa este <code>Personală / Corporate</code>, <code>Adresă de rol (office@, contact@, admin@)</code>, <code>Webmail gratuit</code> sau <code>Email temporar (Disposable)</code>.</li>
+                    <li><strong className="text-ink">Identitate & Breșe:</strong> Verifică <code>Gravatar</code> (avatar, nume, locație), <code>PGP Keyservers</code> (chei publice + alte emailuri asociate clicabile pentru pivot), <code>XposedOrNot</code> (breșe publice cunoscute) și profiluri publice pe 8 platforme (<code>GitHub</code>, <code>GitLab</code>, <code>Reddit</code>, <code>Hacker News</code>, <code>Dev.to</code>, <code>Keybase</code>, <code>DockerHub</code>, <code>npm</code>).</li>
+                    <li><strong className="text-ink">Securitate Email Completă:</strong> <code>SPF</code> (cu parsare recursivă pe <code>include:</code> și extragere <code>ip4:</code>), <code>DMARC</code>, <code>DKIM</code> (selectori comuni), <code>BIMI</code> (cu previzualizare logo oficial SVG), <code>MTA-STS</code> și <code>TLS-RPT</code>.</li>
+                    <li><strong className="text-ink">Separare Domeniu vs Email:</strong> La căutările de domeniu, toate datele de email sunt grupate separat în secțiunea dedicată cu accent violet (<em>Serviciu Email & Securitate</em>); la căutările de email, acestea apar direct în prim-plan.</li>
+                  </ul>
+                </div>
+              </details>
+            </div>
+
+            {/* GHID 6: GRAF 2D, CORELATII, DIFF & EXPORT */}
+            <div id="ghid-corelare" className="scroll-mt-20">
+              <details className="group bg-panel2 rounded-lg border border-line">
+                <summary className="font-bold text-lg p-4 cursor-pointer hover:bg-panel3 transition-colors flex items-center justify-between select-none">
+                  <span className="flex items-center gap-2"><Layers className="text-cyanx" size={18} /> Ghid: Diagramă 2D, Corelații Locale (Cross-Scan), Diff & Export</span>
+                  <span className="text-muted group-open:rotate-180 transition-transform"><ChevronDown size={18}/></span>
+                </summary>
+                <div className="p-4 pt-0 border-t border-line mt-2 text-sm text-muted space-y-3">
+                  <ul className="list-disc pl-5 space-y-1.5 text-xs">
+                    <li><strong className="text-ink">Graf Interactiv 2D:</strong> Vizualizează relațiile dintre Țintă, Entitate/CUI, CDN, Origin IP, Furnizor Hosting, Servere MX și Profiluri. Click direct pe nodurile marcate pentru pivotare.</li>
+                    <li><strong className="text-ink">Corelații Locale (Cross-Scan):</strong> Compară automat scanarea curentă cu istoricul salvat în IndexedDB și semnalează conexiuni reale pe: <strong>IP dedicat comun</strong> (excluzând automat CDN-uri, MX-uri publice gen Google/Microsoft și shared hosting masiv), <strong>CUI/CIF identic</strong>, <strong>Tracking ID (GTM/GA4)</strong>, <strong>Email contact corporate</strong>, <strong>Nameserver custom</strong>, <strong>Admin DNS (SOA)</strong>, <strong>Publisher ID ads.txt</strong> și <strong>același certificat SSL (SAN)</strong>.</li>
+                    <li><strong className="text-ink">Compară cu scanarea anterioară (Diff):</strong> Când scanezi același criteriu de mai multe ori, apare butonul de comparație care evidențiază modificările pe IP-uri, MX și porturi.</li>
+                    <li><strong className="text-ink">Export:</strong> Butoane <strong>Export Markdown (.md)</strong> și <strong>Print / PDF</strong> (optimizat pentru tipărire) + bloc colapsabil <strong>Date JSON brute</strong>.</li>
+                  </ul>
+                </div>
+              </details>
+            </div>
+
+            {/* GHID 7: CONFIGURARE .ENV & CHEI API OPTIONALE */}
+            <div id="ghid-env" className="scroll-mt-20">
+              <details className="group bg-panel2 rounded-lg border border-amberx/40" open>
+                <summary className="font-bold text-lg p-4 cursor-pointer hover:bg-panel3 transition-colors flex items-center justify-between select-none">
+                  <span className="flex items-center gap-2 text-amberx"><Info size={18} /> Configurare .env & Chei API Opționale</span>
+                  <span className="text-muted group-open:rotate-180 transition-transform"><ChevronDown size={18}/></span>
+                </summary>
+                <div className="p-4 pt-0 border-t border-line mt-2 text-sm text-muted space-y-4">
+                  <div className="bg-panel p-3 rounded border-l-4 border-greenx text-xs">
+                    <strong className="text-greenx">Important:</strong> Aplicația funcționează <strong>100% fără nicio cheie API</strong>. Toate cheile de mai jos sunt <strong>complet opționale</strong> — dacă sunt setate în <code>.env</code> sau în variabilele de mediu din Coolify, se activează automat și extind adâncimea surselor.
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-bold uppercase text-cyanx mb-2">1. Chei API Opționale — Istoric DNS/MX & Reputație IP</h4>
+                    <div className="overflow-x-auto rounded border border-line">
+                      <table className="min-w-full text-left text-xs">
+                        <thead className="bg-panel text-muted uppercase text-[11px]">
+                          <tr>
+                            <th className="px-3 py-2">Variabilă .env</th>
+                            <th className="px-3 py-2">Serviciu</th>
+                            <th className="px-3 py-2">Ce deblochează concret</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">OTX_API_KEY</td>
+                            <td className="px-3 py-2 font-medium text-ink">AlienVault OTX (cont gratuit)</td>
+                            <td className="px-3 py-2">Deblochează interogarea arhivei <strong>Passive DNS</strong> din OTX (istoric A/MX/NS/subdomenii pe 5–10 ani) în secțiunea Istoric DNS.</td>
+                          </tr>
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">SECURITYTRAILS_API_KEY</td>
+                            <td className="px-3 py-2 font-medium text-ink">SecurityTrails (free tier)</td>
+                            <td className="px-3 py-2">Adaugă istoricul profund <strong>A, MX și NS pe 10+ ani</strong> direct în tabelul deduplicat de Istoric DNS & Infrastructură.</td>
+                          </tr>
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">ABUSEIPDB_API_KEY</td>
+                            <td className="px-3 py-2 font-medium text-ink">AbuseIPDB v2 (free tier 1.000/zi)</td>
+                            <td className="px-3 py-2">Adaugă scorul oficial <strong>AbuseIPDB (0–100%)</strong> și numărul de rapoarte de abuz în cardul Reputație IP și în calculul Verdictului de Risc.</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-bold uppercase text-cyanx mb-2">2. Chei API Opționale — Modulul Telefon / VoIP OSINT</h4>
+                    <div className="overflow-x-auto rounded border border-line">
+                      <table className="min-w-full text-left text-xs">
+                        <thead className="bg-panel text-muted uppercase text-[11px]">
+                          <tr>
+                            <th className="px-3 py-2">Variabilă .env</th>
+                            <th className="px-3 py-2">Serviciu</th>
+                            <th className="px-3 py-2">Ce deblochează concret</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">TELNYX_API_KEY</td>
+                            <td className="px-3 py-2 font-medium text-ink">Telnyx Number Lookup</td>
+                            <td className="px-3 py-2">Verificare live carrier, tip linie (mobil / fix / VoIP) și status portabilitate.</td>
+                          </tr>
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">TWILIO_ACCOUNT_SID<br/>TWILIO_AUTH_TOKEN</td>
+                            <td className="px-3 py-2 font-medium text-ink">Twilio Lookup v2</td>
+                            <td className="px-3 py-2">Line Type Intelligence și identificare operator live (necesită ambele chei).</td>
+                          </tr>
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">IPQS_API_KEY</td>
+                            <td className="px-3 py-2 font-medium text-ink">IPQualityScore</td>
+                            <td className="px-3 py-2">Scor de fraudă/spam pe număr, detecție VoIP, linie activă și risc asociat.</td>
+                          </tr>
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">PORTABILITATE_RO_API_KEY<br/>PORTABILITATE_RO_URL</td>
+                            <td className="px-3 py-2 font-medium text-ink">Portabilitate RO</td>
+                            <td className="px-3 py-2">Verifică dacă un număr românesc a fost portat din rețeaua inițială în altă rețea.</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-bold uppercase text-cyanx mb-2">3. Variabile Server, Securitate & Performanță</h4>
+                    <div className="overflow-x-auto rounded border border-line">
+                      <table className="min-w-full text-left text-xs">
+                        <thead className="bg-panel text-muted uppercase text-[11px]">
+                          <tr>
+                            <th className="px-3 py-2">Variabilă .env</th>
+                            <th className="px-3 py-2">Implicit</th>
+                            <th className="px-3 py-2">Rol</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">APP_PASSWORD</td>
+                            <td className="px-3 py-2 font-mono">(gol)</td>
+                            <td className="px-3 py-2">Activează ecranul de autentificare cu parolă în UI și protejează endpoint-urile <code>/api/scans</code>.</td>
+                          </tr>
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">PORT</td>
+                            <td className="px-3 py-2 font-mono">5105</td>
+                            <td className="px-3 py-2">Portul intern al backend-ului (aliniat cu <code>nginx.conf</code> în Docker/Coolify).</td>
+                          </tr>
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">ENABLE_ACTIVE_SCAN<br/>ENABLE_NMAP<br/>ENABLE_TRACEROUTE<br/>ENABLE_INFRASTRUCTURE_TRACE</td>
+                            <td className="px-3 py-2 font-mono">true / true / false / true</td>
+                            <td className="px-3 py-2">Controlează modulele active (Nmap rapid <code>-T4</code> pe IP-uri non-CDN, traceroute, RIPE/PeeringDB).</td>
+                          </tr>
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">SCAN_MAX_HOSTS<br/>SCAN_MAX_PORTS<br/>SCAN_DEFAULT_TIMEOUT_MS<br/>SCAN_DEFAULT_RATE_LIMIT_MS</td>
+                            <td className="px-3 py-2 font-mono">30 / 20 / 15000 / 0</td>
+                            <td className="px-3 py-2">Limite de adâncime, timeout și rate-limit pentru motorul de scanare paralel.</td>
+                          </tr>
+                          <tr className="bg-panel/50">
+                            <td className="px-3 py-2 font-mono text-cyanx">OSINT_CACHE_TTL_SECONDS<br/>OSINT_DNS_TIMEOUT_MS<br/>OSINT_TLS_TIMEOUT_MS<br/>OSINT_API_TIMEOUT_MS</td>
+                            <td className="px-3 py-2 font-mono">3600 / 4000 / 3500 / 6000</td>
+                            <td className="px-3 py-2">Durata de cache și timeout-urile pentru modulul Telefon / VoIP OSINT.</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
 
             {/* 1. INTRODUCERE */}
             <div id="intro" className="scroll-mt-20">

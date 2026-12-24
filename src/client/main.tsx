@@ -27,7 +27,7 @@ import { Documentation } from "./Documentation";
 import { Topology3D } from "./components/Topology3D";
 import { SubdomainExplorer } from "./components/SubdomainExplorer";
 import { HostingIntelligenceCard } from "./components/HostingIntelligenceCard";
-import { EmailOsintCard, IpThreatIntelCard, WebOsintCard } from "./components/OsintCards";
+import { EmailOsintCard, IpDeepProfileCard, IpThreatIntelCard, WebOsintCard } from "./components/OsintCards";
 import { CrossScanBanner, ReportActionsBar } from "./components/ScanInsights";
 import { WebMxConclusions } from "./components/WebMxConclusions";
 import { PhoneOsintCard } from "./components/PhoneOsintCard";
@@ -564,9 +564,9 @@ function ScanSummary({ result }: { result: ScanResult }) {
             </div>
           </div>
           <div>
-            <div className="text-xs text-muted uppercase">Tip Rețea</div>
+            <div className="text-xs text-muted uppercase">Tip Rețea / Utilizare</div>
             <div className="font-medium text-cyanx mt-1">
-              {mainIp?.isAnycast ? "Anycast (CDN / Edge)" : "Unicast (Server direct)"}
+              {mainIp?.usageLabel || (mainIp?.isAnycast ? "Anycast (CDN / Edge)" : "Unicast")}
             </div>
           </div>
           <div>
@@ -1465,7 +1465,8 @@ function Results({
       {/* 0b. Parallel Executive Conclusions: Web Domain | Email (MX) */}
       {!isIp && !isHandle && !isPhone && <WebMxConclusions result={result} onPivot={onPivot} />}
 
-      {/* 1. Primary Identity & 3D Topology */}
+      {/* 1. Primary Identity, Deep IP Profile & 3D Topology */}
+      {isIp && <IpDeepProfileCard result={result} onPivot={onPivot} />}
       {!isHandle && !isPhone && <IdentityProfileCard result={result} onPivot={onPivot} />}
       <EmailOsintCard result={result} onPivot={onPivot} />
       {!isPhone && <Topology3D result={result} onPivot={onPivot} />}
@@ -1490,9 +1491,9 @@ function Results({
         <EmailInfrastructureSection result={result} onPivot={onPivot} title="Serviciu Email & Securitate (MX / SPF / DMARC / DKIM)" />
       )}
 
-      {/* 5. Evidence, DNS History & Raw Data */}
+      {/* 5. Evidence, DNS History (also shown for IP when passive DNS finds domains) & Raw Data */}
       {!isHandle && !isPhone && <EvidenceMatrix result={result} />}
-      {!isIp && !isHandle && !isPhone && <DnsHistory result={result} />}
+      {!isHandle && !isPhone && <DnsHistory result={result} />}
       {!isHandle && !isPhone && <RawEvidence result={result} onPivot={onPivot} />}
       <RawJsonOutput result={result} />
     </div>

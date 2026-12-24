@@ -1,6 +1,234 @@
 import React from "react";
-import { ShieldAlert, ShieldCheck, KeyRound, UserCheck, ExternalLink, Globe, Archive, FileText, CreditCard, Bug } from "lucide-react";
+import { ShieldAlert, ShieldCheck, KeyRound, UserCheck, ExternalLink, Globe, Archive, FileText, CreditCard, Bug, Radio, MapPin } from "lucide-react";
 import type { ScanResult } from "../../shared/types";
+
+export function IpDeepProfileCard({ result, onPivot }: { result: ScanResult; onPivot: (target: string) => void }) {
+  if (result.targetType !== "ip" || !result.ips?.length) return null;
+  const ip = result.ips[0];
+  const flags = ip.flags;
+  const isTor = Boolean(ip.ipIntel?.isTorExit);
+  const firstGeoWithCoords = ip.geoSources?.find((g) => g.lat != null && g.lon != null) || (ip.geo.lat != null && ip.geo.lon != null ? ip.geo : undefined);
+
+  const usageBadgeClass =
+    ip.usageType === "mobile-cgnat"
+      ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+      : ip.usageType === "vpn-proxy"
+        ? "bg-purple-500/15 border-purple-500/40 text-purple-300"
+        : ip.usageType === "cdn-edge"
+          ? "bg-sky-500/15 border-sky-500/40 text-sky-300"
+          : ip.usageType === "residential-isp"
+            ? "bg-teal-500/15 border-teal-500/40 text-teal-300"
+            : "bg-cyanx/15 border-cyanx/40 text-cyanx";
+
+  const flagPill = (label: string, active: boolean | undefined, tone: "amber" | "red" | "green" | "cyan" = "cyan") => {
+    const activeClass =
+      tone === "red"
+        ? "bg-red-500/15 border-red-500/40 text-red-300"
+        : tone === "amber"
+          ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+          : tone === "green"
+            ? "bg-green-500/15 border-green-500/35 text-green-400"
+            : "bg-cyanx/15 border-cyanx/40 text-cyanx";
+    return (
+      <span
+        className={`px-2.5 py-1 rounded border text-xs font-medium ${
+          active ? activeClass : "bg-panel border-line text-muted"
+        }`}
+      >
+        {label}: <strong>{active ? "Da" : "Nu"}</strong>
+      </span>
+    );
+  };
+
+  return (
+    <section className="section space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-lg font-semibold text-ink">
+          <Radio size={18} className="text-cyanx" />
+          <h2>Profil Detaliat Adresă IP — {ip.ip}</h2>
+        </div>
+        <span className={`px-3 py-1 rounded-md border text-xs font-bold ${usageBadgeClass}`}>
+          {ip.usageLabel || "Rețea Standard"}
+        </span>
+      </div>
+
+      {/* Verdict explanation + technical flags */}
+      <div className="rounded-lg border border-line bg-panel2/80 p-4 space-y-3">
+        {ip.usageExplanation && <p className="text-sm text-ink/90">{ip.usageExplanation}</p>}
+        <div className="flex flex-wrap gap-2">
+          {flagPill("Rețea Mobilă (APN/CGNAT)", flags?.isMobile, "amber")}
+          {flagPill("Datacenter / Hosting", flags?.isHosting, "cyan")}
+          {flagPill("Proxy / VPN", flags?.isProxy, "red")}
+          {flagPill("Tor Exit", isTor, "red")}
+          {flagPill("Anycast CDN", flags?.isAnycast, "cyan")}
+          {ip.fcrdnsConfirmed !== undefined &&
+            flagPill("FCrDNS (PTR valid)", ip.fcrdnsConfirmed, ip.fcrdnsConfirmed ? "green" : "amber")}
+        </div>
+      </div>
+
+      {/* 2 Detailed Cards: RIPE / Block Anatomy + Multi-Source Geolocation */}
+      <div className="grid gap-4 lg:grid-cols-2 text-xs">
+        {/* Card 1: Anatomie Bloc IP & RIPE */}
+        <div className="rounded-lg border border-line bg-panel2/70 p-4 space-y-2">
+          <div className="text-[11px] uppercase tracking-wider font-semibold text-cyanx mb-2">
+            Anatomie Bloc IP, Rețea & RIPE
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-4">
+            <div className="wrap-anywhere">
+              <span className="text-muted block">Operator / ISP</span>
+              <span className="font-semibold text-ink">{ip.isp || ip.asn.org || "Nedeterminat"}</span>
+            </div>
+            <div className="wrap-anywhere">
+              <span className="text-muted block">ASN & AS Name</span>
+              <span className="font-mono text-ink">
+                {ip.asn.asn ? `AS${ip.asn.asn}` : "-"} {ip.asName ? `(${ip.asName})` : ""}
+              </span>
+            </div>
+            <div className="wrap-anywhere">
+              <span className="text-muted block">Hostname (PTR)</span>
+              <span className="font-mono text-cyanx">{ip.ptr?.[0] || "lipsă"}</span>
+            </div>
+            <div className="wrap-anywhere">
+              <span className="text-muted block">Netname (RIPE)</span>
+              <span className="font-mono font-semibold text-amber-300">{ip.networkName || "-"}</span>
+            </div>
+            <div className="wrap-anywhere">
+              <span className="text-muted block">Sub-alocare RIPE (inetnum)</span>
+              <span className="font-mono text-ink">
+                {ip.ripeInetnum || "-"}
+                {ip.cidrSize ? ` (${ip.cidrSize.toLocaleString("ro-RO")} IP-uri)` : ""}
+              </span>
+              {ip.cidrRange && <span className="block font-mono text-[11px] text-muted">{ip.cidrRange}</span>}
+            </div>
+            <div className="wrap-anywhere">
+              <span className="text-muted block">Rută BGP Anunțată</span>
+              <span className="font-mono text-ink">{ip.announcedPrefix || ip.asn.cidr || "-"}</span>
+            </div>
+            <div className="wrap-anywhere">
+              <span className="text-muted block">Descriere RIPE</span>
+              <span className="text-ink">{ip.ripeDescr || ip.rirAllocationOwner || "-"}</span>
+            </div>
+            <div className="wrap-anywhere">
+              <span className="text-muted block">Status & Maintainer</span>
+              <span className="font-mono text-ink">
+                {ip.ripeStatus || "-"} {ip.ripeMaintainer ? `• ${ip.ripeMaintainer}` : ""}
+              </span>
+            </div>
+            {(ip.ripeCreated || ip.ripeLastModified) && (
+              <div className="wrap-anywhere">
+                <span className="text-muted block">Creat / Modificat (RIPE)</span>
+                <span className="font-mono text-ink">
+                  {ip.ripeCreated || "?"} / {ip.ripeLastModified || "?"}
+                </span>
+              </div>
+            )}
+            {ip.operatorDomain && (
+              <div className="wrap-anywhere">
+                <span className="text-muted block">Domeniu Operator</span>
+                <button type="button" onClick={() => onPivot(ip.operatorDomain!)} className="font-mono text-cyanx hover:underline">
+                  {ip.operatorDomain}
+                </button>
+              </div>
+            )}
+            {ip.abuseEmail && (
+              <div className="wrap-anywhere sm:col-span-2">
+                <span className="text-muted block">Contact Abuse</span>
+                <span className="font-mono text-ink">{ip.abuseEmail}</span>
+              </div>
+            )}
+            {ip.ripeOrgAddress && (
+              <div className="wrap-anywhere sm:col-span-2">
+                <span className="text-muted block">Sediu Organizație (RIPE)</span>
+                <span className="text-ink/85">{ip.ripeOrgAddress}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Card 2: Consens Geolocație Multi-Sursă */}
+        <div className="rounded-lg border border-line bg-panel2/70 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-cyanx">
+              <MapPin size={13} /> Consens Geolocație Multi-Sursă
+            </div>
+            {ip.timezone && <span className="font-mono text-[11px] text-muted">{ip.timezone}</span>}
+          </div>
+
+          {ip.geoConsensus && (
+            <div
+              className={`rounded border px-2.5 py-1.5 text-xs ${
+                ip.geoConsensus.level === "high"
+                  ? "bg-green-500/10 border-green-500/30 text-green-300"
+                  : "bg-amber-500/10 border-amber-500/30 text-amber-200"
+              }`}
+            >
+              {ip.geoConsensus.label}
+            </div>
+          )}
+
+          {ip.geoSources && ip.geoSources.length > 0 && (
+            <div className="overflow-x-auto rounded border border-line">
+              <table className="min-w-full text-left text-xs">
+                <thead className="bg-panel text-[10px] uppercase text-muted">
+                  <tr>
+                    <th className="px-2.5 py-1.5">Sursă</th>
+                    <th className="px-2.5 py-1.5">Oraș / Regiune</th>
+                    <th className="px-2.5 py-1.5">Țară</th>
+                    <th className="px-2.5 py-1.5">Cod Poștal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line/60">
+                  {ip.geoSources.map((g, i) => (
+                    <tr key={i} className="bg-panel/60">
+                      <td className="px-2.5 py-1.5 font-semibold text-cyanx">{g.source}</td>
+                      <td className="px-2.5 py-1.5 text-ink">
+                        {[g.city, g.region].filter(Boolean).join(", ") || "-"}
+                      </td>
+                      <td className="px-2.5 py-1.5 text-ink">{g.country || "-"}</td>
+                      <td className="px-2.5 py-1.5 font-mono text-muted">{g.postal || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {firstGeoWithCoords && firstGeoWithCoords.lat != null && firstGeoWithCoords.lon != null && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="font-mono text-muted">
+                Coordonate: <strong className="text-ink">{firstGeoWithCoords.lat.toFixed(4)}, {firstGeoWithCoords.lon.toFixed(4)}</strong>
+              </span>
+              <div className="flex gap-2">
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${firstGeoWithCoords.lat}&mlon=${firstGeoWithCoords.lon}#map=11/${firstGeoWithCoords.lat}/${firstGeoWithCoords.lon}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-panel border border-line hover:border-cyanx/50 text-cyanx"
+                >
+                  OpenStreetMap <ExternalLink size={11} />
+                </a>
+                <a
+                  href={`https://www.google.com/maps?q=${firstGeoWithCoords.lat},${firstGeoWithCoords.lon}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-panel border border-line hover:border-cyanx/50 text-cyanx"
+                >
+                  Google Maps <ExternalLink size={11} />
+                </a>
+              </div>
+            </div>
+          )}
+
+          {(ip.usageType === "mobile-cgnat" || ip.usageType === "residential-isp") && (
+            <div className="text-[11px] text-muted italic">
+              Notă: Pe rețele mobile (APN/CGNAT) și rezidențiale ISP, coordonatele indică nodul/gateway-ul operatorului telecom, nu locația fizică exactă a dispozitivului.
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function EmailOsintCard({ result, onPivot }: { result: ScanResult; onPivot: (target: string) => void }) {
   const osint = result.emailOsint;

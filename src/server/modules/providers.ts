@@ -282,6 +282,12 @@ export const buildSiteIdentityProfile = (params: {
 
   if (!nonCdnOriginIp && cdnIp) {
     serverType = "Protejat de CDN";
+  } else if (activeHostIp?.usageType === "mobile-cgnat") {
+    serverType = "Rețea Mobilă (CGNAT / PAT)";
+  } else if (activeHostIp?.usageType === "vpn-proxy") {
+    serverType = "VPN / Proxy";
+  } else if (activeHostIp?.usageType === "residential-isp") {
+    serverType = "ISP Rezidențial / Broadband";
   } else if (
     (hostedCount && hostedCount >= 10) ||
     hasSharedSan ||
@@ -294,8 +300,10 @@ export const buildSiteIdentityProfile = (params: {
     Object.values(dns.cnames ?? {}).flat().some((c) => /shopify|vercel|netlify|heroku|azurewebsites|cloudfront|wpengine|kinsta/i.test(c))
   ) {
     serverType = "Cloud / PaaS";
-  } else if (activeHostIp) {
+  } else if (activeHostIp?.flags?.isHosting || activeHostIp?.usageType === "datacenter-vps" || activeHostIp?.usageType === "enterprise-inhouse") {
     serverType = "VPS / Dedicat";
+  } else if (activeHostIp) {
+    serverType = "Necunoscut";
   }
 
   // 3. Location (Physical Unicast vs Edge Anycast)

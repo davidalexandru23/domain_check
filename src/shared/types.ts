@@ -151,13 +151,53 @@ export type NetworkLeaseSignal = {
   evidence: SourceRef[];
 };
 
+export type IpUsageType =
+  | "mobile-cgnat"
+  | "residential-isp"
+  | "vpn-proxy"
+  | "cdn-edge"
+  | "shared-hosting"
+  | "datacenter-vps"
+  | "enterprise-inhouse"
+  | "unknown";
+
+export type IpGeoSourceEntry = {
+  source: string;
+  city?: string;
+  region?: string;
+  country?: string;
+  postal?: string;
+  lat?: number;
+  lon?: number;
+};
+
 export type IpProfile = {
   ip: string;
   ptr: string[];
+  fcrdnsConfirmed?: boolean;
   hostedDomains?: string[];
   asn: AsnProfile;
   geo: GeoPoint;
+  geoSources?: IpGeoSourceEntry[];
+  geoConsensus?: {
+    level: "high" | "country-only" | "unknown";
+    label: string;
+  };
+  timezone?: string;
+  postal?: string;
+  isp?: string;
+  asName?: string;
+  operatorDomain?: string;
   providerType: "cloud" | "cdn" | "isp" | "enterprise" | "unknown";
+  usageType?: IpUsageType;
+  usageLabel?: string;
+  usageExplanation?: string;
+  flags?: {
+    isMobile: boolean;
+    isHosting: boolean;
+    isProxy: boolean;
+    isAnycast: boolean;
+  };
   isAnycast?: boolean;
   abuseEmail?: string;
   ripeDescr?: string;
@@ -165,6 +205,11 @@ export type IpProfile = {
   ripeStatus?: string;
   ripeOrg?: string;
   ripeInetnum?: string;
+  ripeCreated?: string;
+  ripeLastModified?: string;
+  ripeOrgAddress?: string;
+  cidrSize?: number;
+  cidrRange?: string;
   hostingHints?: string[];
   ipIntel?: IpThreatIntel;
   landlord?: string;
@@ -471,7 +516,15 @@ export type SiteIdentityProfile = {
   };
   hosting: {
     provider?: string;
-    serverType: "Shared Hosting" | "VPS / Dedicat" | "Cloud / PaaS" | "Protejat de CDN" | "Necunoscut";
+    serverType:
+      | "Shared Hosting"
+      | "VPS / Dedicat"
+      | "Cloud / PaaS"
+      | "Protejat de CDN"
+      | "Rețea Mobilă (CGNAT / PAT)"
+      | "ISP Rezidențial / Broadband"
+      | "VPN / Proxy"
+      | "Necunoscut";
     serverHostname?: string;
     originIp?: string;
     abuseEmail?: string;
@@ -650,6 +703,9 @@ export type HostingIntelligenceProfile = {
     | "Furnizor Direct (VPS / Dedicat)"
     | "Shared Hosting"
     | "CDN / Proxy Edge"
+    | "Rețea Mobilă (APN / CGNAT / PAT)"
+    | "ISP Rezidențial / Broadband"
+    | "VPN / Proxy"
     | "Necunoscut";
   relationshipReason: string;
   ripeDissection?: {

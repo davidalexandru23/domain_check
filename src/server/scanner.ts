@@ -21,7 +21,7 @@ import { getDomainProfile } from "./modules/domain.js";
 import { collectHttp, inspectTls } from "./modules/http.js";
 import { collectCtSubdomains } from "./modules/passive.js";
 import { fetchDnsHistory, deduplicateDnsHistory } from "./modules/history.js";
-import { getIpProfile, fetchReverseIpDomains } from "./modules/ip.js";
+import { getIpProfile, fetchReverseIpDomains, fetchIpPassiveDnsHistory } from "./modules/ip.js";
 import { collectAllEvidence, collectMxEvidence } from "./modules/evidenceEngine.js";
 import { grabBanners, runDiscreteNmap, runTraceroute } from "./modules/active.js";
 import { buildInfrastructureSupplyChain } from "./modules/infrastructure.js";
@@ -221,16 +221,18 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
     http.push(...httpRes);
     if (tlsRes) tls.push(tlsRes);
 
-    emit({ status: "running", stage: "infrastructure", message: "Analiză infrastructură, Threat Intel (InternetDB / DNSBL / RPKI) și porturi...", percent: 60 });
-    const [supplyChain, nmapPorts, threatIntel] = await Promise.all([
+    emit({ status: "running", stage: "infrastructure", message: "Analiză infrastructură, Threat Intel, Passive DNS și porturi...", percent: 60 });
+    const [supplyChain, nmapPorts, threatIntel, ipPdHistory] = await Promise.all([
       buildInfrastructureSupplyChain(undefined, dnsResult, ips, http, options.infrastructureTrace, options.timeoutMs),
       activeAllowed(request.mode) ? runDiscreteNmap(domain, options) : Promise.resolve([]),
-      collectIpThreatIntel(domain, ipProf.asn.asn, ipProf.announcedPrefix ?? ipProf.asn.cidr, options.timeoutMs)
+      collectIpThreatIntel(domain, ipProf.asn.asn, ipProf.announcedPrefix ?? ipProf.asn.cidr, options.timeoutMs),
+      fetchIpPassiveDnsHistory(domain, options.timeoutMs)
     ]);
 
     ips = supplyChain.ips;
     if (ips[0]) ips[0].ipIntel = threatIntel;
     ports.push(...nmapPorts);
+    const dedupIpHistory = deduplicateDnsHistory(ipPdHistory);
 
     const identityProfile = buildSiteIdentityProfile({
       targetType,
@@ -257,12 +259,14 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
 
     const mainIp = ips[0];
     const narrativeVerdict: NarrativeVerdict = {
-      summary: `Adresă IP ${domain} (${mainIp?.asn.org ?? "ASN necunoscut"})`,
-      classification: mainIp?.isAnycast ? "CDN/WAF edge" : identityProfile.hosting.serverType,
+      summary: `Adresă IP ${domain} — ${mainIp?.usageLabel ?? mainIp?.asn.org ?? "ASN necunoscut"}`,
+      classification: mainIp?.usageLabel ?? (mainIp?.isAnycast ? "CDN/WAF edge" : identityProfile.hosting.serverType),
       confidenceScore: 90,
-      explanation: mainIp?.ripeDescr
-        ? `Adresa IP aparține rețelei ${mainIp.asn.org ?? "necunoscute"} (${mainIp.ripeDescr}).`
-        : `Adresa IP este operată de ${mainIp?.asn.org ?? "un operator necunoscut"}.`,
+      explanation:
+        mainIp?.usageExplanation ||
+        (mainIp?.ripeDescr
+          ? `Adresa IP aparține rețelei ${mainIp.asn.org ?? "necunoscute"} (${mainIp.ripeDescr}).`
+          : `Adresa IP este operată de ${mainIp?.asn.org ?? "un operator necunoscut"}.`),
       keyEvidence: identityProfile.hosting.evidence
     };
 
@@ -289,7 +293,7 @@ export const runScan = async (request: ScanRequest, emit: ProgressSink): Promise
       risks: [],
       targetType,
       originalTarget: original,
-      dnsHistory: []
+      dnsHistory: dedupIpHistory
     } as unknown as ScanResult;
   }
 

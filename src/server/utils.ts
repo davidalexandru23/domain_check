@@ -132,9 +132,9 @@ export const delayByPolicy = (ms: number) => sleep(Math.max(0, ms));
 
 export const classifyProvider = (org?: string) => {
   const value = (org ?? "").toLowerCase();
-  if (/(cloudflare|akamai|fastly|cloudfront|cdn77|bunny)/.test(value)) return "cdn" as const;
-  if (/(amazon|aws|google|microsoft|azure|digitalocean|linode|hetzner|ovh|oracle|vultr)/.test(value)) return "cloud" as const;
-  if (/(telecom|communications|broadband|internet|isp|cable)/.test(value)) return "isp" as const;
+  if (/(cloudflare|akamai|fastly|cloudfront|cdn77|bunny|incapsula|imperva|sucuri)/.test(value)) return "cdn" as const;
+  if (/(amazon|aws|google|microsoft|azure|digitalocean|linode|hetzner|ovh|oracle|vultr|contabo|scaleway)/.test(value)) return "cloud" as const;
+  if (/(telecom|communications|broadband|internet|isp|cable|mobile|cellular|orange|vodafone|digi|rcs[\s&-]*rds|telekom|upc|t-mobile|verizon|at&t|comcast|movistar|sfr|telefonica|o2|three|lycamobile)/.test(value)) return "isp" as const;
   if (value) return "enterprise" as const;
   return "unknown" as const;
 };

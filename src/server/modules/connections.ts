@@ -193,6 +193,15 @@ export const buildHostingIntelligenceProfile = (params: {
     if (isCdnOnly) {
       hostingRelationship = "CDN / Proxy Edge";
       relationshipReason = `IP-ul activ (${nonCdnIp.ip}) aparține rețelei Anycast ${asnOrg || "CDN"}, ascunzând alocarea RIPE a serverului origin.`;
+    } else if (nonCdnIp.usageType === "mobile-cgnat") {
+      hostingRelationship = "Rețea Mobilă (APN / CGNAT / PAT)";
+      relationshipReason = nonCdnIp.usageExplanation || `Pool de date mobile operat de ${asnOrg || "operator telecom"} (${nonCdnIp.networkName || "APN"}).`;
+    } else if (nonCdnIp.usageType === "vpn-proxy") {
+      hostingRelationship = "VPN / Proxy";
+      relationshipReason = nonCdnIp.usageExplanation || `Nod VPN / Proxy detectat (${asnOrg || "operator necunoscut"}).`;
+    } else if (nonCdnIp.usageType === "residential-isp") {
+      hostingRelationship = "ISP Rezidențial / Broadband";
+      relationshipReason = nonCdnIp.usageExplanation || `Adresă IP de acces internet abonat / rezidențial operată de ${asnOrg || "ISP"}.`;
     } else if (
       statusUpper.includes("ASSIGNED PI") ||
       (ripeOrgOrDescr && (orgsMatch(ripeOrgOrDescr, domainProfile.registrantOrg) || orgsMatch(ripeOrgOrDescr, domainBase)))

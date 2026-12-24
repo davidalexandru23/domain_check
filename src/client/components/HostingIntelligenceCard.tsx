@@ -48,7 +48,7 @@ export function HostingIntelligenceCard({ result, onPivot }: { result: ScanResul
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-lg font-semibold text-ink">
           <Cpu size={18} className="text-cyanx" />
-          <h2>Disecție Hosting, Operator & Lanț Fizic</h2>
+          <h2>Analiză Hosting, Operator & Lanț Fizic</h2>
         </div>
         <span className={`px-3 py-1 rounded-md border text-xs font-semibold ${relColor}`}>
           {hi.hostingRelationship}
@@ -110,7 +110,7 @@ export function HostingIntelligenceCard({ result, onPivot }: { result: ScanResul
         {/* 1. Disecție RIPEstat */}
         <div className="rounded-md border border-line bg-panel2/80 p-3.5 space-y-1.5 min-w-0">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
-            <Shield size={13} className="text-cyanx shrink-0" /> Disecție RIPEstat
+            <Shield size={13} className="text-cyanx shrink-0" /> Detalii alocare RIPEstat
           </div>
           {hi.ripeDissection ? (
             <>

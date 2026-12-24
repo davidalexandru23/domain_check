@@ -341,7 +341,7 @@ export function EmailOsintCard({ result, onPivot }: { result: ScanResult; onPivo
                           type="button"
                           onClick={() => onPivot(em)}
                           className="text-[11px] font-mono text-purple-300 hover:underline"
-                          title="Click pentru pivotare pe acest email"
+                          title="Click pentru analiză directă pe acest email"
                         >
                           {em}
                         </button>

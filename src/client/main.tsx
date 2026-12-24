@@ -407,7 +407,7 @@ function IdentityProfileCard({ result, onPivot }: { result: ScanResult; onPivot:
                 type="button"
                 onClick={() => onPivot(id.probableEntity.contactEmail!)}
                 className="text-cyanx hover:underline font-mono wrap-anywhere text-left"
-                title="Click pentru pivotare pe acest email"
+                title="Click pentru analiză directă pe acest email"
               >
                 {id.probableEntity.contactEmail}
               </button>

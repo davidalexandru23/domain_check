@@ -50,7 +50,7 @@ export function EntityGraph({ result, onPivot }: { result: ScanResult; onPivot: 
     nodes.push({
       id: "contact-email",
       label: ent.contactEmail.length > 24 ? ent.contactEmail.slice(0, 22) + "…" : ent.contactEmail,
-      sublabel: "Email contact (click pivot)",
+      sublabel: "Email contact (click pentru analiză)",
       x: 140,
       y: 170,
       color: "#a78bfa",
@@ -83,7 +83,7 @@ export function EntityGraph({ result, onPivot }: { result: ScanResult; onPivot: 
     nodes.push({
       id: "ip",
       label: originIp,
-      sublabel: host?.serverType || "IP Server (click pivot)",
+      sublabel: host?.serverType || "IP Server (click pentru analiză)",
       x: 715,
       y: 175,
       color: "#38bdf8",
@@ -116,7 +116,7 @@ export function EntityGraph({ result, onPivot }: { result: ScanResult; onPivot: 
     nodes.push({
       id: "mx",
       label: firstMx.length > 26 ? firstMx.slice(0, 24) + "…" : firstMx,
-      sublabel: result.identityProfile?.stack.mailProvider || "Server MX (click pivot)",
+      sublabel: result.identityProfile?.stack.mailProvider || "Server MX (click pentru analiză)",
       x: 150,
       y: 285,
       color: "#c084fc",
@@ -160,7 +160,7 @@ export function EntityGraph({ result, onPivot }: { result: ScanResult; onPivot: 
           <Share2 size={18} className="text-cyanx" />
           <h2>Graf Interactiv de Relații</h2>
         </div>
-        <span className="text-xs text-muted">Click pe nodurile marcate pentru pivotare directă</span>
+        <span className="text-xs text-muted">Click pe nodurile marcate pentru analiză directă</span>
       </div>
       <div className="rounded border border-line bg-panel2/80 p-2 overflow-x-auto">
         <svg viewBox="0 0 840 350" className="w-full min-w-[640px] h-[300px]">
